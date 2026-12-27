@@ -20,6 +20,9 @@ const ru: Record<string, string> = {
     'Autostart': 'Автостарт',
     'Starts the simulation automatically the next time the page opens.':
         'Запускает симуляцию автоматически при следующем открытии страницы.',
+    'Frame rate limit (FPS)': 'Ограничение частоты кадров (FPS)',
+    'The browser cannot draw more frames than the display shows.':
+        'Браузер не может рисовать больше кадров, чем показывает дисплей.',
     'LMB — rotate · scroll — zoom · RMB — pan · “Reset” fits the attractor in view':
         'ЛКМ — вращение · колесо — масштаб · ПКМ — панорама · «Сброс» вписывает аттрактор в кадр',
     'Lorenz': 'Лоренц',
