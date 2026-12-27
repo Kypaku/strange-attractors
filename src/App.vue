@@ -1,21 +1,31 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref, shallowReactive } from 'vue';
-import { ATTRACTORS } from './attractors';
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { ATTRACTOR_KEYS } from './attractors';
 import type { AttractorKey } from './attractors';
 import ControlPanel from './components/ControlPanel.vue';
 import { useSettings } from './composables/useSettings';
 import { t } from './i18n';
+import { downloadParameters } from './parameterFiles';
+import { loadParameters, saveParameters } from './parameterStorage';
+import { createDefaultParameters } from './parameters';
+import type {
+    AttractorParameterValues,
+    ViewerParameters,
+} from './parameters';
 import { AttractorSimulation } from './simulation';
 
 const { settings, setAutostart, setLanguage } = useSettings();
+const initialParameters = loadParameters();
 const sceneHost = ref<HTMLElement | null>(null);
-const attractor = ref<AttractorKey>('lorenz');
-const parameters = shallowReactive<Record<string, number>>({
-    ...ATTRACTORS.lorenz.parameters,
-});
-const dt = ref(0.005);
-const particleCount = ref(8);
-const tail = ref(1500);
+const attractor = ref<AttractorKey>(initialParameters.attractor);
+const attractorParameters = reactive<AttractorParameterValues>(
+    initialParameters.attractorParameters,
+);
+const parameters = computed(() => attractorParameters[attractor.value]);
+const dt = ref(initialParameters.dt);
+const particleCount = ref(initialParameters.particleCount);
+const tail = ref(initialParameters.tail);
+const autoRotate = ref(initialParameters.autoRotate);
 const paused = ref(!settings.autostart);
 const hasStarted = ref(settings.autostart);
 const fps = ref('');
@@ -28,57 +38,120 @@ onMounted(() => {
     }
     simulation = new AttractorSimulation(sceneHost.value, {
         attractor: attractor.value,
+        parameters: parameters.value,
         dt: dt.value,
         count: particleCount.value,
         tail: tail.value,
         paused: paused.value,
+        autoRotate: autoRotate.value,
         onFps: (value) => {
             fps.value = value;
         },
     });
+    const appliedCount = simulation.getAppliedParticleCount();
+    const appliedTail = simulation.getAppliedTail();
+    if (appliedCount !== particleCount.value || appliedTail !== tail.value) {
+        particleCount.value = appliedCount;
+        tail.value = appliedTail;
+        persistParameters();
+    }
 });
 
 onBeforeUnmount(() => {
     simulation?.dispose();
 });
 
-function replaceParameters(key: AttractorKey): void {
-    for (const parameter in parameters) {
-        delete parameters[parameter];
+function parameterSnapshot(): ViewerParameters {
+    const values = Object.fromEntries(
+        ATTRACTOR_KEYS.map((key) => [key, { ...attractorParameters[key] }]),
+    ) as AttractorParameterValues;
+    return {
+        attractor: attractor.value,
+        attractorParameters: values,
+        dt: dt.value,
+        particleCount: particleCount.value,
+        tail: tail.value,
+        autoRotate: autoRotate.value,
+    };
+}
+
+function persistParameters(): void {
+    saveParameters(parameterSnapshot());
+}
+
+function applyParameters(
+    value: ViewerParameters,
+    onResult?: (success: boolean) => void,
+): void {
+    const applied = !simulation || simulation.applyParameters({
+        attractor: value.attractor,
+        parameters: value.attractorParameters[value.attractor],
+        dt: value.dt,
+        count: value.particleCount,
+        tail: value.tail,
+        autoRotate: value.autoRotate,
+    });
+    if (!applied) {
+        onResult?.(false);
+        return;
     }
-    Object.assign(parameters, ATTRACTORS[key].parameters);
+
+    attractor.value = value.attractor;
+    for (const key of ATTRACTOR_KEYS) {
+        attractorParameters[key] = { ...value.attractorParameters[key] };
+    }
+    dt.value = value.dt;
+    particleCount.value = value.particleCount;
+    tail.value = value.tail;
+    autoRotate.value = value.autoRotate;
+    persistParameters();
+    onResult?.(true);
 }
 
 function updateAttractor(value: AttractorKey): void {
     attractor.value = value;
-    replaceParameters(value);
-    simulation?.setAttractor(value);
+    simulation?.setAttractor(value, attractorParameters[value]);
+    persistParameters();
 }
 
 function updateParameter(key: string, value: number): void {
-    parameters[key] = value;
+    parameters.value[key] = value;
     simulation?.setParameter(key, value);
+    persistParameters();
 }
 
 function updateDt(value: number): void {
     dt.value = value;
     simulation?.setDt(value);
+    persistParameters();
 }
 
 function updateParticleCount(value: number): void {
     if (!simulation || simulation.setParticleCount(value)) {
         particleCount.value = value;
+        persistParameters();
     }
 }
 
 function updateTail(value: number): void {
     if (!simulation || simulation.setTail(value)) {
         tail.value = value;
+        persistParameters();
     }
 }
 
 function updateAutoRotate(value: boolean): void {
+    autoRotate.value = value;
     simulation?.setAutoRotate(value);
+    persistParameters();
+}
+
+function saveParameterFile(): void {
+    downloadParameters(parameterSnapshot());
+}
+
+function restoreParameters(): void {
+    applyParameters(createDefaultParameters());
 }
 
 function togglePause(): void {
@@ -102,6 +175,7 @@ function reset(): void {
         :dt="dt"
         :particle-count="particleCount"
         :tail="tail"
+        :auto-rotate="autoRotate"
         :paused="paused"
         :has-started="hasStarted"
         :autostart="settings.autostart"
@@ -112,6 +186,9 @@ function reset(): void {
         @update:particle-count="updateParticleCount"
         @update:tail="updateTail"
         @update:auto-rotate="updateAutoRotate"
+        @save-parameters="saveParameterFile"
+        @load-parameters="applyParameters"
+        @restore-parameters="restoreParameters"
         @update:autostart="setAutostart"
         @update:language="setLanguage"
         @toggle-pause="togglePause"

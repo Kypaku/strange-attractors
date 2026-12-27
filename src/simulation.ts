@@ -1,9 +1,14 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { ATTRACTORS } from './attractors';
-import type { AttractorDefinition, AttractorKey } from './attractors';
+import type {
+    AttractorDefinition,
+    AttractorKey,
+    AttractorParameters,
+} from './attractors';
 import { copyState, isStateValid, rk4 } from './math';
 import type { Vector3Tuple } from './math';
+import { DEFAULT_PARTICLE_COUNT, DEFAULT_TAIL } from './parameters';
 
 const INITIAL_PARTICLE_CAPACITY = 20;
 const INITIAL_TAIL_CAPACITY = 4000;
@@ -23,6 +28,7 @@ interface Particle {
 
 interface SimulationState {
     key: AttractorKey;
+    parameters: AttractorParameters;
     dt: number;
     count: number;
     tail: number;
@@ -37,10 +43,12 @@ interface HeadBuffers {
 
 export interface SimulationOptions {
     attractor: AttractorKey;
+    parameters: AttractorParameters;
     dt: number;
     count: number;
     tail: number;
     paused: boolean;
+    autoRotate: boolean;
     onFps: (fps: string) => void;
 }
 
@@ -76,8 +84,17 @@ export class AttractorSimulation {
     constructor(host: HTMLElement, options: SimulationOptions) {
         this.host = host;
         this.onFps = options.onFps;
+        this.particleCapacity = Math.max(
+            INITIAL_PARTICLE_CAPACITY,
+            options.count,
+        );
+        this.tailCapacity = Math.max(
+            INITIAL_TAIL_CAPACITY,
+            options.tail,
+        );
         this.state = {
             key: options.attractor,
+            parameters: { ...options.parameters },
             dt: options.dt,
             count: options.count,
             tail: options.tail,
@@ -101,6 +118,7 @@ export class AttractorSimulation {
         this.controls.enableDamping = true;
         this.controls.dampingFactor = 0.08;
         this.controls.autoRotateSpeed = 1.5;
+        this.controls.autoRotate = options.autoRotate;
 
         // Линии-хвосты: геометрия выделяется один раз, дальше только drawRange и запись в буфер
         this.lineMaterial = new THREE.LineBasicMaterial({
@@ -110,14 +128,19 @@ export class AttractorSimulation {
             blending: THREE.AdditiveBlending,
             depthWrite: false,
         });
-        for (let index = 0; index < this.particleCapacity; index++) {
-            const particle = this.createParticle(index, this.tailCapacity);
-            this.particles.push(particle);
-            this.scene.add(particle.line);
+        let head: HeadBuffers;
+        try {
+            head = this.createInitialBuffers();
+        } catch {
+            this.clearParticleBuffers();
+            this.particleCapacity = INITIAL_PARTICLE_CAPACITY;
+            this.tailCapacity = INITIAL_TAIL_CAPACITY;
+            this.state.count = DEFAULT_PARTICLE_COUNT;
+            this.state.tail = DEFAULT_TAIL;
+            head = this.createInitialBuffers();
         }
 
         // Головки частиц
-        const head = this.createHeadBuffers(this.particles);
         this.headPosition = head.position;
         this.headPositionAttribute = head.attribute;
         this.headGeometry = head.geometry;
@@ -146,13 +169,14 @@ export class AttractorSimulation {
         this.frameId = window.requestAnimationFrame(this.animate);
     }
 
-    setAttractor(key: AttractorKey): void {
+    setAttractor(key: AttractorKey, parameters: AttractorParameters): void {
         this.state.key = key;
+        this.state.parameters = { ...parameters };
         this.rebuild(true);
     }
 
     setParameter(key: string, value: number): void {
-        ATTRACTORS[this.state.key].parameters[key] = value;
+        this.state.parameters[key] = value;
         this.rebuild(false);
     }
 
@@ -212,6 +236,36 @@ export class AttractorSimulation {
 
     setAutoRotate(value: boolean): void {
         this.controls.autoRotate = value;
+    }
+
+    applyParameters(options: {
+        attractor: AttractorKey;
+        parameters: AttractorParameters;
+        dt: number;
+        count: number;
+        tail: number;
+        autoRotate: boolean;
+    }): boolean {
+        if (!this.growBuffers(options.count, options.tail)) {
+            return false;
+        }
+        this.state.key = options.attractor;
+        this.state.parameters = { ...options.parameters };
+        this.state.dt = options.dt;
+        this.state.count = options.count;
+        this.state.tail = options.tail;
+        this.controls.autoRotate = options.autoRotate;
+        this.updateColors();
+        this.rebuild(true);
+        return true;
+    }
+
+    getAppliedParticleCount(): number {
+        return this.state.count;
+    }
+
+    getAppliedTail(): number {
+        return this.state.tail;
     }
 
     setPaused(value: boolean): void {
@@ -308,6 +362,23 @@ export class AttractorSimulation {
         return { position, attribute, geometry };
     }
 
+    private createInitialBuffers(): HeadBuffers {
+        for (let index = 0; index < this.particleCapacity; index++) {
+            const particle = this.createParticle(index, this.tailCapacity);
+            this.particles.push(particle);
+            this.scene.add(particle.line);
+        }
+        return this.createHeadBuffers(this.particles);
+    }
+
+    private clearParticleBuffers(): void {
+        for (const particle of this.particles) {
+            this.scene.remove(particle.line);
+            particle.geometry.dispose();
+        }
+        this.particles.length = 0;
+    }
+
     private growBuffers(count: number, tail: number): boolean {
         const nextParticleCapacity = Math.max(this.particleCapacity, count);
         const nextTailCapacity = Math.max(this.tailCapacity, tail);
@@ -356,6 +427,7 @@ export class AttractorSimulation {
 
     // Автоподбор центра и масштаба: пробная траектория -> проекция -> камера
     private fitView(start: Vector3Tuple, definition: AttractorDefinition): void {
+        this.clearControlMomentum();
         const sample: Vector3Tuple = [start[0], start[1], start[2]];
         const step = this.state.dt;
         const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / step)));
@@ -366,7 +438,7 @@ export class AttractorSimulation {
         let pointCount = 0;
 
         for (let index = 0; index < sampleCount; index++) {
-            rk4(sample, definition.derivative, definition.parameters, step);
+            rk4(sample, definition.derivative, this.state.parameters, step);
             if (!isStateValid(sample)) {
                 copyState(sample, start);
             }
@@ -561,7 +633,7 @@ export class AttractorSimulation {
         const transitCount = Math.min(12000, Math.max(400, Math.round(40 / step)));
 
         for (let index = 0; index < transitCount; index++) {
-            rk4(state, definition.derivative, definition.parameters, step);
+            rk4(state, definition.derivative, this.state.parameters, step);
             if (!isStateValid(state)) {
                 copyState(state, definition.start);
             }
@@ -583,6 +655,16 @@ export class AttractorSimulation {
         }
         this.headPositionAttribute.needsUpdate = true;
         this.headGeometry.setDrawRange(0, this.state.count);
+    }
+
+    private clearControlMomentum(): void {
+        const damping = this.controls.enableDamping;
+        const autoRotate = this.controls.autoRotate;
+        this.controls.enableDamping = false;
+        this.controls.autoRotate = false;
+        this.controls.update();
+        this.controls.enableDamping = damping;
+        this.controls.autoRotate = autoRotate;
     }
 
     private readonly requestResize = (): void => {
@@ -643,7 +725,12 @@ export class AttractorSimulation {
                     count -= excess;
                 }
                 for (let substep = 0; substep < SUBSTEPS; substep++) {
-                    rk4(particle.state, definition.derivative, definition.parameters, step);
+                    rk4(
+                        particle.state,
+                        definition.derivative,
+                        this.state.parameters,
+                        step,
+                    );
                     if (!isStateValid(particle.state)) {
                         copyState(particle.state, particle.start);
                         count = 0;

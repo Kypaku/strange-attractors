@@ -4,6 +4,16 @@ import { ATTRACTOR_KEYS, ATTRACTORS } from '../attractors';
 import type { AttractorKey } from '../attractors';
 import { t } from '../i18n';
 import type { LanguagePreference } from '../i18n';
+import {
+    DEFAULT_DT,
+    DEFAULT_PARTICLE_COUNT,
+    DEFAULT_TAIL,
+    isFiniteNumber,
+    isParticleCount,
+    isPositiveDt,
+    isTailLength,
+} from '../parameters';
+import type { ViewerParameters } from '../parameters';
 import SettingsDialog from './SettingsDialog.vue';
 import SliderControl from './SliderControl.vue';
 
@@ -13,6 +23,7 @@ const props = defineProps<{
     dt: number;
     particleCount: number;
     tail: number;
+    autoRotate: boolean;
     paused: boolean;
     hasStarted: boolean;
     autostart: boolean;
@@ -26,6 +37,12 @@ const emit = defineEmits<{
     'update:particleCount': [value: number];
     'update:tail': [value: number];
     'update:autoRotate': [value: boolean];
+    saveParameters: [];
+    loadParameters: [
+        value: ViewerParameters,
+        onResult: (success: boolean) => void,
+    ];
+    restoreParameters: [];
     'update:autostart': [value: boolean];
     'update:language': [value: LanguagePreference];
     togglePause: [];
@@ -33,11 +50,6 @@ const emit = defineEmits<{
 }>();
 
 const definition = computed(() => ATTRACTORS[props.attractor]);
-
-const finite = (value: number): boolean => Number.isFinite(value);
-const positive = (value: number): boolean => finite(value) && value > 0;
-const particles = (value: number): boolean => Number.isInteger(value) && value >= 1;
-const tailLength = (value: number): boolean => Number.isInteger(value) && value >= 2;
 
 function inputAttractor(event: Event): AttractorKey {
     return (event.target as HTMLSelectElement).value as AttractorKey;
@@ -74,7 +86,7 @@ function inputAttractor(event: Event): AttractorKey {
                 :max="parameter.max"
                 :step="parameter.step"
                 :default-value="parameter.defaultValue"
-                :is-valid="finite"
+                :is-valid="isFiniteNumber"
                 @update:model-value="emit('update:parameter', parameter.key, $event)"
             />
         </div>
@@ -87,8 +99,8 @@ function inputAttractor(event: Event): AttractorKey {
             :min="0.001"
             :max="0.02"
             :step="0.0005"
-            :default-value="0.005"
-            :is-valid="positive"
+            :default-value="DEFAULT_DT"
+            :is-valid="isPositiveDt"
             @update:model-value="emit('update:dt', $event)"
         />
 
@@ -99,9 +111,9 @@ function inputAttractor(event: Event): AttractorKey {
             :min="1"
             :max="20"
             :step="1"
-            :default-value="8"
+            :default-value="DEFAULT_PARTICLE_COUNT"
             integer
-            :is-valid="particles"
+            :is-valid="isParticleCount"
             @update:model-value="emit('update:particleCount', $event)"
         />
 
@@ -112,9 +124,9 @@ function inputAttractor(event: Event): AttractorKey {
             :min="100"
             :max="4000"
             :step="50"
-            :default-value="1500"
+            :default-value="DEFAULT_TAIL"
             integer
-            :is-valid="tailLength"
+            :is-valid="isTailLength"
             @update:model-value="emit('update:tail', $event)"
         />
 
@@ -122,6 +134,7 @@ function inputAttractor(event: Event): AttractorKey {
             <input
                 id="autorot"
                 type="checkbox"
+                :checked="autoRotate"
                 @change="emit('update:autoRotate', ($event.target as HTMLInputElement).checked)"
             >
             {{ t('Auto-rotate') }}
@@ -139,6 +152,12 @@ function inputAttractor(event: Event): AttractorKey {
             :language="language"
             @update:autostart="emit('update:autostart', $event)"
             @update:language="emit('update:language', $event)"
+            @save-parameters="emit('saveParameters')"
+            @load-parameters="(
+                value,
+                onResult,
+            ) => emit('loadParameters', value, onResult)"
+            @restore-parameters="emit('restoreParameters')"
         />
 
         <div id="eq">

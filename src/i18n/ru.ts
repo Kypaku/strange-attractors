@@ -20,6 +20,11 @@ const ru: Record<string, string> = {
     'Autostart': 'Автостарт',
     'Starts the simulation automatically the next time the page opens.':
         'Запускает симуляцию автоматически при следующем открытии страницы.',
+    'Save to file': 'Сохранить в файл',
+    'Load from file': 'Загрузить из файла',
+    'Restore defaults': 'Восстановить значения',
+    'The parameter file is invalid and was not loaded.':
+        'Файл параметров недействителен и не был загружен.',
     'LMB — rotate · scroll — zoom · RMB — pan · “Reset” fits the attractor in view':
         'ЛКМ — вращение · колесо — масштаб · ПКМ — панорама · «Сброс» вписывает аттрактор в кадр',
     'Lorenz': 'Лоренц',

@@ -238,6 +238,44 @@ button:hover {
     line-height: 1.5;
 }
 
+.settings-parameters {
+    padding: 14px 16px 16px;
+    border-top: 1px solid #222a3a;
+}
+
+.settings-parameters h3 {
+    margin: 0 0 10px;
+    color: #9aa5b8;
+    font-size: 11px;
+    font-weight: 400;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+}
+
+.settings-parameters__actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.settings-parameters__actions button {
+    min-width: 0;
+    padding: 8px 5px;
+    font-size: 12px;
+    line-height: 1.2;
+}
+
+.settings-parameters__file {
+    display: none;
+}
+
+.settings-parameters__message {
+    margin: 10px 0 0;
+    color: #ff9e9e;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
 #eq {
     margin-top: 16px;
     padding: 11px 13px;
