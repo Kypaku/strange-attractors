@@ -48,8 +48,8 @@ function defineAttractor(
 
 export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
     lorenz: defineAttractor({
-        name: 'Лоренц',
-        description: 'Модель конвекции Рэлея (1963): «бабочка» с двумя крыльями.',
+        name: 'Lorenz',
+        description: 'A Rayleigh convection model (1963): a two-winged “butterfly.”',
         equation: 'ẋ = σ(y − x)<br>ẏ = x(ρ − z) − y<br>ż = xy − βz',
         spec: [
             { key: 'sigma', label: 'σ', min: 0, max: 30, step: 0.1, defaultValue: 10 },
@@ -64,8 +64,8 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         start: [0.1, 0, 0],
     }),
     rossler: defineAttractor({
-        name: 'Рёсслер',
-        description: 'Лента, наворачиваемая на спираль; один нелинейный член.',
+        name: 'Rössler',
+        description: 'A ribbon winding into a spiral, with just one nonlinear term.',
         equation: 'ẋ = −y − z<br>ẏ = x + ay<br>ż = b + z(x − c)',
         spec: [
             { key: 'a', label: 'a', min: 0, max: 0.6, step: 0.005, defaultValue: 0.2 },
@@ -80,8 +80,8 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         start: [1, 1, 1],
     }),
     aizawa: defineAttractor({
-        name: 'Айзава',
-        description: 'Торообразный аттрактор, «пронзаемый» осью z.',
+        name: 'Aizawa',
+        description: 'A torus-like attractor pierced by the z-axis.',
         equation: 'ẋ = (z − b)x − dy<br>ẏ = dx + (z − b)y<br>ż = c + az − z³/3 − (x² + y²)(1 + ez) + fzx³',
         spec: [
             { key: 'a', label: 'a', min: 0, max: 2, step: 0.01, defaultValue: 0.95 },
@@ -104,8 +104,8 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         start: [0.1, 0, 0],
     }),
     thomas: defineAttractor({
-        name: 'Томас',
-        description: 'Циклически симметричный; медленное блуждание в решётке синусов.',
+        name: 'Thomas',
+        description: 'Cyclically symmetric; a slow drift through a lattice of sine waves.',
         equation: 'ẋ = sin(y) − bx<br>ẏ = sin(z) − by<br>ż = sin(x) − bz',
         spec: [
             { key: 'b', label: 'b', min: 0.02, max: 0.35, step: 0.001, defaultValue: 0.208186 },
@@ -119,8 +119,8 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         start: [1.1, 1.1, -0.01],
     }),
     halvorsen: defineAttractor({
-        name: 'Халворсен',
-        description: 'Циклически симметричный; три изогнутых «крыла».',
+        name: 'Halvorsen',
+        description: 'Cyclically symmetric, with three curved “wings.”',
         equation: 'ẋ = −ax − 4y − 4z − y²<br>ẏ = −ay − 4z − 4x − z²<br>ż = −az − 4x − 4y − x²',
         spec: [
             { key: 'a', label: 'a', min: 0.1, max: 3, step: 0.01, defaultValue: 1.89 },

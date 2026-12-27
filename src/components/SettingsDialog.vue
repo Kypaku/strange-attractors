@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
+import { t } from '../i18n';
 
 defineProps<{
     autostart: boolean;
@@ -66,7 +67,7 @@ function updateAutostart(event: Event): void {
         aria-haspopup="dialog"
         @click="openDialog"
     >
-        Настройки
+        {{ t('Settings') }}
     </button>
 
     <dialog
@@ -78,11 +79,11 @@ function updateAutostart(event: Event): void {
         @close="restoreFocus"
     >
         <div class="settings-dialog__header">
-            <h2 id="settings-title">Настройки</h2>
+            <h2 id="settings-title">{{ t('Settings') }}</h2>
             <button
                 class="settings-dialog__close"
                 type="button"
-                aria-label="Закрыть настройки"
+                :aria-label="t('Close settings')"
                 @click="closeDialog"
             >
                 ×
@@ -97,10 +98,10 @@ function updateAutostart(event: Event): void {
                     :checked="autostart"
                     @change="updateAutostart"
                 >
-                <span>Автостарт</span>
+                <span>{{ t('Autostart') }}</span>
             </span>
             <span class="settings-option__hint">
-                Запускает симуляцию автоматически при следующем открытии страницы.
+                {{ t('Starts the simulation automatically the next time the page opens.') }}
             </span>
         </label>
     </dialog>
