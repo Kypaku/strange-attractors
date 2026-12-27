@@ -1,0 +1,150 @@
+.equation-edit {
+    width: 100%;
+}
+
+.equation-formulas {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.equation-formulas span {
+    display: block;
+}
+
+.equation-diagnostic {
+    margin: 8px 0 0;
+    color: #e8bd76;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+.equation-dialog {
+    width: min(650px, calc(100vw - 24px));
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+}
+
+.equation-tools {
+    display: grid;
+    grid-template-columns: auto minmax(100px, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+}
+
+.equation-tools button {
+    padding: 8px 12px;
+}
+
+.equation-table-wrap {
+    max-height: 52vh;
+    overflow: auto;
+    border-block: 1px solid #222a3a;
+}
+
+.equation-table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+}
+
+.equation-table th,
+.equation-table td {
+    min-width: 0;
+    padding: 4px;
+    border-bottom: 1px solid #1d2432;
+    text-align: center;
+}
+
+.equation-table th:first-child {
+    width: 48px;
+}
+
+.equation-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #131925;
+}
+
+.equation-table tbody th {
+    color: #9aa5b8;
+    font-weight: 500;
+}
+
+.equation-table .equation-degree th {
+    padding: 3px 8px;
+    background: #0d121c;
+    color: #7f9ee5;
+    text-align: left;
+}
+
+.equation-table input,
+.equation-start input {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    padding: 5px 6px;
+    border: 1px solid #2a3245;
+    border-radius: 5px;
+    outline: 0;
+    background: #0c111b;
+    color: #d7dce5;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+}
+
+.equation-table input:focus,
+.equation-start input:focus {
+    border-color: #5b8cff;
+}
+
+.equation-table input.invalid,
+.equation-start input.invalid {
+    border-color: #ef6d6d;
+    background: #251319;
+}
+
+.equation-start {
+    display: grid;
+    grid-template-columns: auto repeat(3, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+}
+
+.equation-start label {
+    min-width: 0;
+    color: #9aa5b8;
+    font-size: 12px;
+}
+
+.equation-actions {
+    display: flex;
+    gap: 8px;
+    padding: 0 14px 14px;
+}
+
+.equation-actions .primary {
+    background: #294b94;
+    border-color: #4168b7;
+}
+
+@media (max-width: 700px) {
+    .equation-tools {
+        grid-template-columns: 1fr auto;
+    }
+
+    .equation-tools label {
+        grid-column: 1 / -1;
+    }
+
+    .equation-start {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .equation-start > span {
+        grid-column: 1 / -1;
+    }
+}

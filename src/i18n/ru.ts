@@ -57,6 +57,24 @@ const ru: Record<string, string> = {
     'Halvorsen': 'Халворсен',
     'Cyclically symmetric, with three curved “wings.”':
         'Циклически симметричный; три изогнутых «крыла».',
+    'Custom equation': 'Своё уравнение',
+    'A general polynomial system of degree three.':
+        'Общая полиномиальная система третьей степени.',
+    'Edit equation…': 'Изменить уравнение…',
+    'Edit equation': 'Изменить уравнение',
+    'Close equation editor': 'Закрыть редактор уравнения',
+    'Fill from': 'Заполнить из',
+    'Choose a system': 'Выберите систему',
+    'Clear': 'Очистить',
+    'Term': 'Член',
+    'Degree': 'Степень',
+    'Start point': 'Начальная точка',
+    'Cancel': 'Отмена',
+    'Apply': 'Применить',
+    'The trajectory runs away; showing its safe starting point.':
+        'Траектория уходит в бесконечность; показана безопасная начальная точка.',
+    'The trajectory stays at one point.':
+        'Траектория остаётся в одной точке.',
 };
 
 export default ru;

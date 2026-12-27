@@ -45,7 +45,7 @@ export class SimulationCamera {
         bounds.max.set(-Infinity, -Infinity, -Infinity);
         for (let index = 0; index < sampleCount; index++) {
             rk4(sample, definition.derivative, parameters, dt);
-            if (!isStateValid(sample)) {
+            if (!isStateValid(sample, start)) {
                 copyState(sample, start);
             }
             bounds.expandByPoint(
@@ -77,7 +77,7 @@ export class SimulationCamera {
 
         for (let index = 0; index < sampleCount; index++) {
             rk4(sample, definition.derivative, parameters, dt);
-            if (!isStateValid(sample)) {
+            if (!isStateValid(sample, start)) {
                 copyState(sample, start);
             }
             points[pointCount * 3] = sample[0];

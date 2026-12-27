@@ -43,9 +43,16 @@ export function rk4(
     state[2] += multiplier * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
 }
 
-export function isStateValid(state: Vector3Tuple): boolean {
+export function isStateValid(
+    state: Vector3Tuple,
+    origin: readonly number[] = [0, 0, 0],
+): boolean {
     const magnitude = Math.abs(state[0]) + Math.abs(state[1]) + Math.abs(state[2]);
-    return Number.isFinite(magnitude) && magnitude < 1e6;
+    const originMagnitude = Math.abs(origin[0])
+        + Math.abs(origin[1])
+        + Math.abs(origin[2]);
+    const limit = Math.max(1e6, originMagnitude * 100);
+    return Number.isFinite(magnitude) && magnitude < limit;
 }
 
 export function copyState(target: Vector3Tuple, source: readonly number[]): void {

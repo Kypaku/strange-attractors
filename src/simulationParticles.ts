@@ -227,9 +227,10 @@ export class ParticleBuffers {
         derivative: Derivative,
         parameters: AttractorParameters,
         dt: number,
-    ): void {
+    ): boolean {
         const storedSteps = Math.min(steps, this.tail);
         const firstStoredStep = steps - storedSteps;
+        let runaway = false;
         for (let index = 0; index < this.count; index++) {
             const particle = this.particles[index];
             let count = particle.count;
@@ -240,7 +241,8 @@ export class ParticleBuffers {
             }
             for (let substep = 0; substep < steps; substep++) {
                 rk4(particle.state, derivative, parameters, dt);
-                if (!isStateValid(particle.state)) {
+                if (!isStateValid(particle.state, particle.start)) {
+                    runaway = true;
                     copyState(particle.state, particle.start);
                     count = 0;
                 }
@@ -261,6 +263,7 @@ export class ParticleBuffers {
         if (this.count > 0) {
             this.headPositionAttribute.needsUpdate = true;
         }
+        return runaway;
     }
 
     dispose(): void {

@@ -14,6 +14,7 @@ import {
     type ViewerParameters,
 } from './parameters';
 import { AttractorSimulation } from './simulation';
+import type { SimulationDiagnostic } from './simulation'; import type { PolynomialStart } from './equation/polynomial';
 
 const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
 const initialParameters = loadParameters();
@@ -22,11 +23,11 @@ const attractor = ref<AttractorKey>(initialParameters.attractor);
 const attractorParameters = reactive<AttractorParameterValues>(initialParameters.attractorParameters);
 const parameters = computed(() => attractorParameters[attractor.value]);
 const dt = ref(initialParameters.dt);
-const particleCount = ref(initialParameters.particleCount);
-const tail = ref(initialParameters.tail);
+const particleCount = ref(initialParameters.particleCount); const tail = ref(initialParameters.tail);
 const autoRotate = ref(initialParameters.autoRotate); const coordinateGrid = ref(initialParameters.coordinateGrid);
 const palette = ref<PaletteKey>(initialParameters.palette); const singleColor = ref(initialParameters.singleColor);
 const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
+const customStart = ref<PolynomialStart>([...initialParameters.customStart]); const diagnostic = ref<SimulationDiagnostic>(null);
 const paused = ref(!settings.autostart); const hasStarted = ref(settings.autostart);
 const fps = ref('');
 
@@ -48,9 +49,9 @@ onMounted(() => {
         singleColor: singleColor.value,
         trajectory: trajectory.value,
         frameRateLimit: settings.frameRateLimit,
-        onFps: (value) => {
-            fps.value = value;
-        },
+        onFps: value => { fps.value = value; },
+        customStart: customStart.value,
+        onDiagnostic: value => { diagnostic.value = value; },
     });
     const appliedCount = simulation.getAppliedParticleCount();
     const appliedTail = simulation.getAppliedTail();
@@ -70,13 +71,12 @@ function parameterSnapshot(): ViewerParameters {
     return {
         attractor: attractor.value,
         attractorParameters: values,
-        dt: dt.value,
-        particleCount: particleCount.value,
-        tail: tail.value,
+        dt: dt.value, particleCount: particleCount.value, tail: tail.value,
         autoRotate: autoRotate.value, coordinateGrid: coordinateGrid.value,
         palette: palette.value,
         singleColor: singleColor.value,
         trajectory: trajectory.value,
+        customStart: [...customStart.value],
     };
 }
 
@@ -91,13 +91,10 @@ function applyParameters(
     const applied = !simulation || simulation.applyParameters({
         attractor: value.attractor,
         parameters: value.attractorParameters[value.attractor],
-        dt: value.dt,
-        count: value.particleCount,
-        tail: value.tail,
+        dt: value.dt, count: value.particleCount, tail: value.tail,
         autoRotate: value.autoRotate, coordinateGrid: value.coordinateGrid,
-        palette: value.palette,
-        singleColor: value.singleColor,
-        trajectory: value.trajectory,
+        palette: value.palette, singleColor: value.singleColor,
+        trajectory: value.trajectory, customStart: value.customStart,
     });
     if (!applied) {
         onResult?.(false);
@@ -108,13 +105,10 @@ function applyParameters(
     for (const key of ATTRACTOR_KEYS) {
         attractorParameters[key] = { ...value.attractorParameters[key] };
     }
-    dt.value = value.dt;
-    particleCount.value = value.particleCount;
-    tail.value = value.tail;
+    dt.value = value.dt; particleCount.value = value.particleCount; tail.value = value.tail;
     autoRotate.value = value.autoRotate; coordinateGrid.value = value.coordinateGrid;
-    palette.value = value.palette;
-    singleColor.value = value.singleColor;
-    trajectory.value = value.trajectory;
+    palette.value = value.palette; singleColor.value = value.singleColor;
+    trajectory.value = value.trajectory; customStart.value = [...value.customStart];
     persistParameters();
     onResult?.(true);
 }
@@ -127,6 +121,14 @@ function updateFrameRateLimit(value: number): void {
 function updateAttractor(value: AttractorKey): void {
     attractor.value = value;
     simulation?.setAttractor(value, attractorParameters[value]);
+    persistParameters();
+}
+
+function updateCustomEquation(value: Record<string, number>, start: PolynomialStart): void {
+    attractorParameters.custom = { ...value }; customStart.value = [...start];
+    simulation?.setCustomEquation(value, start);
+    paused.value = false; hasStarted.value = true;
+    simulation?.setPaused(false);
     persistParameters();
 }
 
@@ -206,16 +208,13 @@ function reset(): void {
     <ControlPanel
         :attractor="attractor"
         :parameters="parameters"
-        :dt="dt"
-        :particle-count="particleCount"
-        :tail="tail"
+        :dt="dt" :particle-count="particleCount" :tail="tail"
         :auto-rotate="autoRotate" :coordinate-grid="coordinateGrid"
         :palette="palette"
         :single-color="singleColor"
-        :trajectory="trajectory"
-        :paused="paused"
-        :has-started="hasStarted"
-        :autostart="settings.autostart"
+        :trajectory="trajectory" :custom-start="customStart"
+        :all-parameters="attractorParameters" :diagnostic="diagnostic"
+        :paused="paused" :has-started="hasStarted" :autostart="settings.autostart"
         :language="settings.language"
         :frame-rate-limit="settings.frameRateLimit"
         @update:attractor="updateAttractor"
@@ -227,6 +226,7 @@ function reset(): void {
         @update:palette="updatePalette"
         @update:single-color="updateSingleColor"
         @update:trajectory="updateTrajectory"
+        @update:custom-equation="updateCustomEquation"
         @save-parameters="saveParameterFile"
         @load-parameters="applyParameters"
         @restore-parameters="restoreParameters"

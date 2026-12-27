@@ -15,11 +15,15 @@ import {
     isPositiveDt,
     isTailLength,
 } from '../parameters';
-import type { TrajectoryMode, ViewerParameters } from '../parameters';
+import type { AttractorParameterValues, TrajectoryMode, ViewerParameters } from '../parameters';
 import DisplayOptions from './DisplayOptions.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import SliderControl from './SliderControl.vue';
 import TrajectoryControl from './TrajectoryControl.vue';
+import EquationDialog from '../equation/EquationDialog.vue';
+import EquationDisplay from '../equation/EquationDisplay.vue';
+import type { PolynomialStart } from '../equation/polynomial';
+import type { SimulationDiagnostic } from '../simulation';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -27,16 +31,12 @@ const props = defineProps<{
     dt: number;
     particleCount: number;
     tail: number;
-    autoRotate: boolean;
-    coordinateGrid: boolean;
-    palette: PaletteKey;
-    singleColor: string;
-    trajectory: TrajectoryMode;
-    paused: boolean;
-    hasStarted: boolean;
-    autostart: boolean;
-    language: LanguagePreference;
-    frameRateLimit: number;
+    autoRotate: boolean; coordinateGrid: boolean;
+    palette: PaletteKey; singleColor: string; trajectory: TrajectoryMode;
+    paused: boolean; hasStarted: boolean; autostart: boolean;
+    language: LanguagePreference; frameRateLimit: number;
+    customStart: PolynomialStart; allParameters: AttractorParameterValues;
+    diagnostic: SimulationDiagnostic;
 }>();
 
 const emit = defineEmits<{
@@ -61,6 +61,7 @@ const emit = defineEmits<{
     'update:frameRateLimit': [value: number];
     togglePause: [];
     reset: [];
+    'update:customEquation': [parameters: Record<string, number>, start: PolynomialStart];
 }>();
 
 const definition = computed(() => ATTRACTORS[props.attractor]);
@@ -113,6 +114,11 @@ const previewColors = computed(() => {
 
         <div class="sec">{{ t('Parameters') }}</div>
         <div id="params">
+            <EquationDialog
+                v-if="attractor === 'custom'" :parameters="parameters"
+                :start="customStart" :source-parameters="allParameters"
+                @apply="(value, start) => emit('update:customEquation', value, start)"
+            />
             <SliderControl
                 v-for="parameter in definition.spec"
                 :id="`parameter-${parameter.key}`"
@@ -214,21 +220,17 @@ const previewColors = computed(() => {
         </div>
 
         <SettingsDialog
-            :autostart="autostart"
-            :language="language"
-            :frame-rate-limit="frameRateLimit"
+            :autostart="autostart" :language="language" :frame-rate-limit="frameRateLimit"
             @update:autostart="emit('update:autostart', $event)"
             @update:language="emit('update:language', $event)"
             @save-parameters="emit('saveParameters')"
-            @load-parameters="(
-                value,
-                onResult,
-            ) => emit('loadParameters', value, onResult)"
+            @load-parameters="(value, onResult) => emit('loadParameters', value, onResult)"
             @restore-parameters="emit('restoreParameters')"
             @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
         />
 
-        <div id="eq">
+        <EquationDisplay v-if="attractor === 'custom'" :parameters="parameters" :diagnostic="diagnostic" />
+        <div v-else id="eq">
             <span class="nm">{{ t(definition.name) }}</span>
             <span v-html="definition.equation"></span>
             <span class="ds">{{ t(definition.description) }}</span>

@@ -15,6 +15,10 @@ import { SimulationLayout } from './simulationLayout';
 import { ParticleBuffers } from './simulationParticles';
 import { SimulationTiming } from './simulationTiming';
 import { createTrajectoryPointMaterial } from './trajectoryRendering';
+import type { PolynomialStart } from './equation/polynomial';
+
+export type SimulationDiagnostic = 'runaway' | 'stationary' | null;
+const MAX_START_COORDINATE = 1e12;
 
 interface SimulationState {
     key: AttractorKey;
@@ -27,6 +31,7 @@ interface SimulationState {
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
+    customStart: PolynomialStart;
 }
 
 export interface SimulationOptions {
@@ -42,7 +47,9 @@ export interface SimulationOptions {
     singleColor: string;
     trajectory: TrajectoryMode;
     frameRateLimit: number;
+    customStart: PolynomialStart;
     onFps: (fps: string) => void;
+    onDiagnostic?: (value: SimulationDiagnostic) => void;
 }
 
 export class AttractorSimulation {
@@ -57,10 +64,13 @@ export class AttractorSimulation {
     private readonly timing: SimulationTiming;
     private readonly coordinateGrid: CoordinateGrid;
     private readonly state: SimulationState;
+    private readonly diagnosticCallback:
+        ((value: SimulationDiagnostic) => void) | undefined;
     private frameId = 0;
     private disposed = false;
 
     constructor(host: HTMLElement, options: SimulationOptions) {
+        this.diagnosticCallback = options.onDiagnostic;
         this.state = {
             key: options.attractor,
             parameters: { ...options.parameters },
@@ -72,6 +82,7 @@ export class AttractorSimulation {
             palette: options.palette,
             singleColor: options.singleColor,
             trajectory: options.trajectory,
+            customStart: [...options.customStart],
         };
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -134,6 +145,15 @@ export class AttractorSimulation {
         this.rebuild(true);
     }
 
+    setCustomEquation(
+        parameters: AttractorParameters,
+        start: PolynomialStart,
+    ): void {
+        this.state.parameters = { ...parameters };
+        this.state.customStart = [...start];
+        this.rebuild(true);
+    }
+
     setParameter(key: string, value: number): void {
         this.state.parameters[key] = value;
         this.rebuild(false);
@@ -190,6 +210,7 @@ export class AttractorSimulation {
         palette: PaletteKey;
         singleColor: string;
         trajectory: TrajectoryMode;
+        customStart: PolynomialStart;
     }): boolean {
         if (!this.particles.applyCapacity(options.count, options.tail)) {
             return false;
@@ -202,6 +223,7 @@ export class AttractorSimulation {
         this.state.palette = options.palette;
         this.state.singleColor = options.singleColor;
         this.state.trajectory = options.trajectory;
+        this.state.customStart = [...options.customStart];
         this.state.coordinateGrid = options.coordinateGrid;
         this.camera.setAutoRotate(options.autoRotate);
         this.coordinateGrid.setVisible(options.coordinateGrid);
@@ -278,19 +300,45 @@ export class AttractorSimulation {
     private rebuild(fit: boolean): void {
         const definition = ATTRACTORS[this.state.key];
         const step = this.state.dt;
+        const start = this.startPoint();
+        const requestedStart = this.state.key === 'custom'
+            ? this.state.customStart
+            : definition.start;
         const state: Vector3Tuple = [
-            definition.start[0],
-            definition.start[1],
-            definition.start[2],
+            start[0],
+            start[1],
+            start[2],
         ];
         const transitCount = Math.min(12000, Math.max(400, Math.round(40 / step)));
+        let runaway = start.some((value, index) =>
+            value !== requestedStart[index],
+        );
 
         for (let index = 0; index < transitCount; index++) {
             rk4(state, definition.derivative, this.state.parameters, step);
-            if (!isStateValid(state)) {
-                copyState(state, definition.start);
+            if (!isStateValid(state, start)) {
+                runaway = true;
+                copyState(state, start);
             }
         }
+        const derivative: Vector3Tuple = [0, 0, 0];
+        definition.derivative(
+            state[0],
+            state[1],
+            state[2],
+            this.state.parameters,
+            derivative,
+        );
+        const stationary = (
+            Math.abs(derivative[0])
+            + Math.abs(derivative[1])
+            + Math.abs(derivative[2])
+        ) < 1e-10;
+        this.onDiagnostic?.(
+            this.state.key === 'custom'
+                ? runaway ? 'runaway' : stationary ? 'stationary' : null
+                : null,
+        );
         if (fit) {
             const trajectoryBounds = this.camera.fit(
                 state,
@@ -319,6 +367,19 @@ export class AttractorSimulation {
         this.particles.rebuild(state);
     }
 
+    private startPoint(): PolynomialStart {
+        const source = this.state.key === 'custom'
+            ? this.state.customStart
+            : ATTRACTORS[this.state.key].start;
+        const start: PolynomialStart = [...source];
+        if (!start.every(value =>
+            Number.isFinite(value) && Math.abs(value) <= MAX_START_COORDINATE,
+        )) {
+            return [0, 0, 0];
+        }
+        return start;
+    }
+
     private readonly animate = (frameTime: number): void => {
         if (this.disposed) {
             return;
@@ -334,12 +395,15 @@ export class AttractorSimulation {
 
         if (!this.state.paused) {
             const definition = ATTRACTORS[this.state.key];
-            this.particles.advance(
+            const runaway = this.particles.advance(
                 this.timing.consumeSteps(),
                 definition.derivative,
                 this.state.parameters,
                 this.state.dt,
             );
+            if (runaway && this.state.key === 'custom') {
+                this.onDiagnostic('runaway');
+            }
         }
 
         this.camera.update(this.timing.consumeControlElapsed());
@@ -350,5 +414,9 @@ export class AttractorSimulation {
         );
         this.renderer.render(this.scene, this.camera.camera);
         this.timing.markRendered();
+    };
+
+    private readonly onDiagnostic = (value: SimulationDiagnostic): void => {
+        this.diagnosticCallback?.(value);
     };
 }

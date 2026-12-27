@@ -7,6 +7,11 @@ import {
     isSingleColor,
 } from './palettes';
 import type { PaletteKey } from './palettes';
+import {
+    DEFAULT_CUSTOM_START,
+    isPolynomialParameters,
+} from './equation/polynomial';
+import type { PolynomialStart } from './equation/polynomial';
 
 export const PARAMETERS_FORMAT = 'strange-attractors';
 export const PARAMETERS_FORMAT_VERSION = 1;
@@ -25,6 +30,7 @@ export interface ViewerParameters {
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
+    customStart: PolynomialStart;
 }
 
 interface ParameterFile {
@@ -82,11 +88,23 @@ export function createDefaultParameters(): ViewerParameters {
         palette: DEFAULT_PALETTE,
         singleColor: DEFAULT_SINGLE_COLOR,
         trajectory: DEFAULT_TRAJECTORY,
+        customStart: [...DEFAULT_CUSTOM_START] as PolynomialStart,
     };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeCustomStart(value: unknown): PolynomialStart {
+    if (
+        Array.isArray(value)
+        && value.length === 3
+        && value.every(isFiniteNumber)
+    ) {
+        return [value[0], value[1], value[2]];
+    }
+    return [...DEFAULT_CUSTOM_START] as PolynomialStart;
 }
 
 function normalizeAttractorParameters(
@@ -101,6 +119,12 @@ function normalizeAttractorParameters(
         parameters[spec.key] = isFiniteNumber(parameter)
             ? parameter
             : defaults[spec.key];
+    }
+    if (key === 'custom') {
+        const custom = isPolynomialParameters(stored)
+            ? stored
+            : defaults;
+        return { ...custom };
     }
     return parameters;
 }
@@ -145,6 +169,7 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
             : isTrajectoryMode(stored.trajectoryMode)
                 ? stored.trajectoryMode
                 : defaults.trajectory,
+        customStart: normalizeCustomStart(stored.customStart),
     };
 }
 
@@ -193,6 +218,9 @@ function isValidParameters(value: unknown): value is ViewerParameters {
     const attractorParameters = value.attractorParameters;
     for (const key of ATTRACTOR_KEYS) {
         const parameters = attractorParameters[key];
+        if (key === 'custom' && parameters === undefined) {
+            continue;
+        }
         if (!isRecord(parameters)) {
             return false;
         }
@@ -201,6 +229,19 @@ function isValidParameters(value: unknown): value is ViewerParameters {
                 return false;
             }
         }
+        if (key === 'custom' && !isPolynomialParameters(parameters)) {
+            return false;
+        }
+    }
+    if (
+        'customStart' in value
+        && (
+            !Array.isArray(value.customStart)
+            || value.customStart.length !== 3
+            || !value.customStart.every(isFiniteNumber)
+        )
+    ) {
+        return false;
     }
     return true;
 }

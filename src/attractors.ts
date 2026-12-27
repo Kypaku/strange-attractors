@@ -1,9 +1,15 @@
+import {
+    DEFAULT_CUSTOM_PARAMETERS,
+    polynomialDerivative,
+} from './equation/polynomial';
+
 export const ATTRACTOR_KEYS = [
     'lorenz',
     'rossler',
     'aizawa',
     'thomas',
     'halvorsen',
+    'custom',
 ] as const;
 
 export type AttractorKey = (typeof ATTRACTOR_KEYS)[number];
@@ -132,4 +138,13 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         },
         start: [-1, 0, 0],
     }),
+    custom: {
+        name: 'Custom equation',
+        description: 'A general polynomial system of degree three.',
+        equation: '',
+        spec: [],
+        derivative: polynomialDerivative,
+        start: [0.1, 0, 0],
+        parameters: { ...DEFAULT_CUSTOM_PARAMETERS },
+    },
 };
