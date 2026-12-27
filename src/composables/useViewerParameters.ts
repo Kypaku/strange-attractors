@@ -2,6 +2,7 @@ import type { Ref } from 'vue';
 import { ATTRACTOR_KEYS } from '../attractors';
 import type { AttractorKey } from '../attractors';
 import type { CustomPalette, PaletteSelection } from '../palettes';
+import type { PolynomialStart } from '../equation/polynomial';
 import type {
     AttractorParameterValues,
     TrajectoryMode,
@@ -19,11 +20,13 @@ interface ViewerParameterRefs {
     particleCount: Ref<number>;
     tail: Ref<number>;
     autoRotate: Ref<boolean>;
+    coordinateGrid: Ref<boolean>;
     palette: Ref<PaletteSelection>;
     singleColor: Ref<string>;
     trajectory: Ref<TrajectoryMode>;
     view: Ref<ViewerView>;
     graphs: Ref<VisibleGraphs>;
+    customStart: Ref<PolynomialStart>;
 }
 
 interface ViewerParameterOptions {
@@ -75,12 +78,14 @@ export function useViewerParameters(options: ViewerParameterOptions) {
             particleCount: refs.particleCount.value,
             tail: refs.tail.value,
             autoRotate: refs.autoRotate.value,
+            coordinateGrid: refs.coordinateGrid.value,
             palette: refs.palette.value,
             singleColor: refs.singleColor.value,
             trajectory: refs.trajectory.value,
             view: refs.view.value,
             graphs: { ...refs.graphs.value },
             customPalette: options.currentPalette(),
+            customStart: [...refs.customStart.value],
         };
     }
 

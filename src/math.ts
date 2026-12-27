@@ -1,6 +1,7 @@
 import type { AttractorParameters, Derivative } from './attractors';
 
 export type Vector3Tuple = [number, number, number];
+export const MAX_GPU_COORDINATE = 3.4028234e38;
 
 const k1: Vector3Tuple = [0, 0, 0];
 const k2: Vector3Tuple = [0, 0, 0];
@@ -44,8 +45,18 @@ export function rk4(
 }
 
 export function isStateValid(state: Vector3Tuple): boolean {
-    const magnitude = Math.abs(state[0]) + Math.abs(state[1]) + Math.abs(state[2]);
-    return Number.isFinite(magnitude) && magnitude < 1e6;
+    return Number.isFinite(state[0])
+        && Number.isFinite(state[1])
+        && Number.isFinite(state[2]);
+}
+
+export function isStateRenderable(
+    state: Vector3Tuple,
+    origin: readonly number[],
+): boolean {
+    return Math.abs(state[0] - origin[0]) <= MAX_GPU_COORDINATE
+        && Math.abs(state[1] - origin[1]) <= MAX_GPU_COORDINATE
+        && Math.abs(state[2] - origin[2]) <= MAX_GPU_COORDINATE;
 }
 
 export function copyState(target: Vector3Tuple, source: readonly number[]): void {

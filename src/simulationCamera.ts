@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { AttractorDefinition, AttractorParameters } from './attractors';
-import { copyState, isStateValid, rk4 } from './math';
+import { copyState, isStateRenderable, isStateValid, rk4 } from './math';
 import type { Vector3Tuple } from './math';
 
 const CONTROLS_DAMPING_FACTOR = 0.08;
@@ -32,31 +32,86 @@ export class SimulationCamera {
         this.camera.updateProjectionMatrix();
     }
 
+    measure(
+        start: Vector3Tuple,
+        definition: AttractorDefinition,
+        parameters: AttractorParameters,
+        dt: number,
+    ): THREE.Box3 {
+        const sample: Vector3Tuple = [start[0], start[1], start[2]];
+        const origin: Vector3Tuple = [start[0], start[1], start[2]];
+        const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
+        const bounds = new THREE.Box3();
+        bounds.min.set(Infinity, Infinity, Infinity);
+        bounds.max.set(-Infinity, -Infinity, -Infinity);
+        for (let index = 0; index < sampleCount; index++) {
+            rk4(sample, definition.derivative, parameters, dt);
+            if (!isStateValid(sample) || !isStateRenderable(sample, origin)) {
+                copyState(sample, start);
+            }
+            bounds.expandByPoint(
+                new THREE.Vector3(
+                    sample[0] - origin[0],
+                    sample[1] - origin[1],
+                    sample[2] - origin[2],
+                ),
+            );
+        }
+        return bounds;
+    }
+
     // Автоподбор центра и масштаба: пробная траектория -> проекция -> камера
     fit(
         start: Vector3Tuple,
         definition: AttractorDefinition,
         parameters: AttractorParameters,
         dt: number,
-    ): void {
+        extraBounds?: THREE.Box3,
+    ): THREE.Box3 {
         this.clearControlMomentum();
         const sample: Vector3Tuple = [start[0], start[1], start[2]];
+        const origin: Vector3Tuple = [start[0], start[1], start[2]];
         const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
-        const points = new Float64Array(sampleCount * 3);
+        const points = new Float64Array((sampleCount + 8) * 3);
         const direction = new THREE.Vector3(0.6, 0.35, 1).normalize();
         const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
         const up = new THREE.Vector3().crossVectors(direction, right);
+        const trajectoryBounds = new THREE.Box3();
+        trajectoryBounds.min.set(Infinity, Infinity, Infinity);
+        trajectoryBounds.max.set(-Infinity, -Infinity, -Infinity);
         let pointCount = 0;
 
         for (let index = 0; index < sampleCount; index++) {
             rk4(sample, definition.derivative, parameters, dt);
-            if (!isStateValid(sample)) {
+            if (!isStateValid(sample) || !isStateRenderable(sample, origin)) {
                 copyState(sample, start);
             }
-            points[pointCount * 3] = sample[0];
-            points[pointCount * 3 + 1] = sample[1];
-            points[pointCount * 3 + 2] = sample[2];
+            const localX = sample[0] - origin[0];
+            const localY = sample[1] - origin[1];
+            const localZ = sample[2] - origin[2];
+            points[pointCount * 3] = localX;
+            points[pointCount * 3 + 1] = localY;
+            points[pointCount * 3 + 2] = localZ;
+            trajectoryBounds.min.x = Math.min(trajectoryBounds.min.x, localX);
+            trajectoryBounds.min.y = Math.min(trajectoryBounds.min.y, localY);
+            trajectoryBounds.min.z = Math.min(trajectoryBounds.min.z, localZ);
+            trajectoryBounds.max.x = Math.max(trajectoryBounds.max.x, localX);
+            trajectoryBounds.max.y = Math.max(trajectoryBounds.max.y, localY);
+            trajectoryBounds.max.z = Math.max(trajectoryBounds.max.z, localZ);
             pointCount++;
+        }
+        if (extraBounds) {
+            for (let index = 0; index < 8; index++) {
+                const offset = pointCount * 3;
+                points[offset] = index & 1 ? extraBounds.max.x : extraBounds.min.x;
+                points[offset + 1] = index & 2
+                    ? extraBounds.max.y
+                    : extraBounds.min.y;
+                points[offset + 2] = index & 4
+                    ? extraBounds.max.z
+                    : extraBounds.min.z;
+                pointCount++;
+            }
         }
 
         let minRight = Infinity;
@@ -99,17 +154,17 @@ export class SimulationCamera {
             !Number.isFinite(extent) ||
             extent <= 1e-6
         ) {
-            this.controls.target.set(start[0], start[1], start[2]);
+            this.controls.target.set(0, 0, 0);
             this.camera.position.set(
-                start[0] + direction.x,
-                start[1] + direction.y,
-                start[2] + direction.z,
+                direction.x,
+                direction.y,
+                direction.z,
             );
             this.camera.near = 0.01;
             this.camera.far = 100;
             this.camera.updateProjectionMatrix();
             this.controls.update();
-            return;
+            return trajectoryBounds;
         }
 
         const fitProjection = (distance: number): [number, number, number] => {
@@ -212,6 +267,7 @@ export class SimulationCamera {
         this.camera.far = Math.max(farthestDistance * 100, 1);
         this.camera.updateProjectionMatrix();
         this.controls.update();
+        return trajectoryBounds;
     }
 
     update(elapsed: number): void {

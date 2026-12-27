@@ -4,33 +4,36 @@ import type { AttractorKey } from './attractors';
 import ControlPanel from './components/ControlPanel.vue';
 import { useParameterApplication } from './composables/useParameterApplication';
 import { useSettings } from './composables/useSettings';
+import { useViewerControls } from './composables/useViewerControls';
 import { useViewerPalettes } from './composables/useViewerPalettes';
 import { useViewerParameters } from './composables/useViewerParameters';
 import { t } from './i18n';
 import { downloadParameters } from './parameterFiles';
 import { loadParameters, saveParameters } from './parameterStorage';
-import {
-    createDefaultParameters,
-    type AttractorParameterValues,
-    type TrajectoryMode,
-    type ViewerView,
-    type VisibleGraphs,
-} from './parameters';
-import { AttractorSimulation } from './simulation';
+import type { AttractorParameterValues, TrajectoryMode, ViewerView, VisibleGraphs } from './parameters';
+import { AttractorSimulation, type SimulationDiagnostic } from './simulation';
+import type { PolynomialStart } from './equation/polynomial';
 
 const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
 const initialParameters = loadParameters();
 const sceneHost = ref<HTMLElement | null>(null);
 const attractor = ref<AttractorKey>(initialParameters.attractor);
-const attractorParameters = reactive<AttractorParameterValues>(
-    initialParameters.attractorParameters,
-);
+const attractorParameters = reactive<AttractorParameterValues>(initialParameters.attractorParameters);
 const parameters = computed(() => attractorParameters[attractor.value]);
 const dt = ref(initialParameters.dt);
 const particleCount = ref(initialParameters.particleCount);
 const tail = ref(initialParameters.tail);
 const autoRotate = ref(initialParameters.autoRotate);
+const coordinateGrid = ref(initialParameters.coordinateGrid);
 const singleColor = ref(initialParameters.singleColor);
+const customStart = ref<PolynomialStart>([...initialParameters.customStart]);
+const diagnostic = ref<SimulationDiagnostic>(null);
+const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
+const view = ref<ViewerView>(initialParameters.view);
+const graphs = ref<VisibleGraphs>({ ...initialParameters.graphs });
+const paused = ref(!settings.autostart);
+const hasStarted = ref(settings.autostart);
+const fps = ref('');
 let simulation: AttractorSimulation | null = null;
 const {
     customPalettes,
@@ -45,18 +48,12 @@ const {
     commitImport,
 } = useViewerPalettes(
     initialParameters.palette,
+    initialParameters.customPalette,
     (selection, custom) => {
         simulation?.setPalette(selection, singleColor.value, custom);
     },
     persistParameters,
 );
-const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
-const view = ref<ViewerView>(initialParameters.view);
-const graphs = ref<VisibleGraphs>({ ...initialParameters.graphs });
-const paused = ref(!settings.autostart);
-const hasStarted = ref(settings.autostart);
-const fps = ref('');
-
 const applyParameters = useParameterApplication({
     refs: {
         attractor,
@@ -65,10 +62,12 @@ const applyParameters = useParameterApplication({
         particleCount,
         tail,
         autoRotate,
+        coordinateGrid,
         singleColor,
         trajectory,
         view,
         graphs,
+        customStart,
     },
     simulation: () => simulation,
     resolveImport,
@@ -92,17 +91,44 @@ const {
         particleCount,
         tail,
         autoRotate,
+        coordinateGrid,
         palette,
         singleColor,
         trajectory,
         view,
         graphs,
+        customStart,
     },
     simulation: () => simulation,
     currentPalette,
     persist: persistParameters,
 });
-
+const {
+    updateCustomEquation,
+    updateCoordinateGrid,
+    updateSingleColor,
+    updateView,
+    updateGraphs,
+    updateFrameRateLimit,
+    restoreParameters,
+    togglePause,
+    reset,
+} = useViewerControls({
+    attractorParameters,
+    customStart,
+    coordinateGrid,
+    palette,
+    singleColor,
+    view,
+    graphs,
+    paused,
+    hasStarted,
+    simulation: () => simulation,
+    currentPalette,
+    persist: persistParameters,
+    applyParameters,
+    setFrameRateLimit,
+});
 onMounted(() => {
     if (!sceneHost.value) return;
     simulation = new AttractorSimulation(sceneHost.value, {
@@ -113,6 +139,7 @@ onMounted(() => {
         tail: tail.value,
         paused: paused.value,
         autoRotate: autoRotate.value,
+        coordinateGrid: coordinateGrid.value,
         palette: palette.value,
         singleColor: singleColor.value,
         customPalette: currentPalette(),
@@ -120,9 +147,9 @@ onMounted(() => {
         view: view.value,
         graphs: { ...graphs.value },
         frameRateLimit: settings.frameRateLimit,
-        onFps: (value) => {
-            fps.value = value;
-        },
+        onFps: value => { fps.value = value; },
+        customStart: customStart.value,
+        onDiagnostic: value => { diagnostic.value = value; },
     });
     const appliedCount = simulation.getAppliedParticleCount();
     const appliedTail = simulation.getAppliedTail();
@@ -132,54 +159,11 @@ onMounted(() => {
         persistParameters();
     }
 });
-
 onBeforeUnmount(() => simulation?.dispose());
-
 function persistParameters(): void {
     saveParameters(parameterSnapshot());
 }
-
-function updateFrameRateLimit(value: number): void {
-    setFrameRateLimit(value);
-    simulation?.setFrameRateLimit(value);
-}
-
-function updateSingleColor(value: string): void {
-    singleColor.value = value;
-    simulation?.setPalette(palette.value, value, currentPalette());
-    persistParameters();
-}
-
-function updateView(value: ViewerView): void {
-    view.value = value;
-    simulation?.setView(value);
-    persistParameters();
-}
-
-function updateGraphs(value: VisibleGraphs): void {
-    if (!value.x && !value.y && !value.z) return;
-    graphs.value = { ...value };
-    simulation?.setGraphs(graphs.value);
-    persistParameters();
-}
-
-function restoreParameters(): void {
-    applyParameters(createDefaultParameters());
-}
-
-function togglePause(): void {
-    hasStarted.value = true;
-    paused.value = !paused.value;
-    simulation?.setPaused(paused.value);
-}
-
-function reset(): void {
-    simulation?.reset();
-    hasStarted.value = true;
-    paused.value = false;
-}
 </script>
-
 <template>
     <div ref="sceneHost" class="scene-host"></div>
     <ControlPanel
@@ -189,6 +173,7 @@ function reset(): void {
         :particle-count="particleCount"
         :tail="tail"
         :auto-rotate="autoRotate"
+        :coordinate-grid="coordinateGrid"
         :palette="palette"
         :custom-palettes="customPalettes"
         :single-color="singleColor"
@@ -198,6 +183,9 @@ function reset(): void {
         :paused="paused"
         :has-started="hasStarted"
         :autostart="settings.autostart"
+        :custom-start="customStart"
+        :all-parameters="attractorParameters"
+        :diagnostic="diagnostic"
         :language="settings.language"
         :frame-rate-limit="settings.frameRateLimit"
         @update:attractor="updateAttractor"
@@ -206,6 +194,7 @@ function reset(): void {
         @update:particle-count="updateParticleCount"
         @update:tail="updateTail"
         @update:auto-rotate="updateAutoRotate"
+        @update:coordinate-grid="updateCoordinateGrid"
         @update:palette="updatePalette"
         @preview-palette="previewPalette"
         @restore-palette="restorePalette"
@@ -216,6 +205,7 @@ function reset(): void {
         @update:view="updateView"
         @update:graphs="updateGraphs"
         @save-parameters="downloadParameters(parameterSnapshot())"
+        @update:custom-equation="updateCustomEquation"
         @load-parameters="applyParameters"
         @restore-parameters="restoreParameters"
         @update:autostart="setAutostart"

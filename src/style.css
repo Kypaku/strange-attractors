@@ -252,6 +252,13 @@ select {
     z-index: 0;
 }
 
+.display-options {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 18px;
+
+}
+
 .btns {
     display: flex;
     flex-wrap: nowrap;
@@ -461,11 +468,12 @@ button:hover {
 @media (max-width: 700px) {
     #panel {
         box-sizing: border-box;
-        width: 200px;
+        width: min(240px, 55vw);
         padding: 12px;
     }
 
     #hint {
         display: none;
     }
+
 }

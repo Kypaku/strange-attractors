@@ -1,0 +1,30 @@
+export function niceStep(range: number, targetTicks: number): number {
+    const rough = Math.max(range, Number.EPSILON) / targetTicks;
+    const magnitude = 10 ** Math.floor(Math.log10(rough));
+    const fraction = rough / magnitude;
+    const nice = fraction <= 1
+        ? 1
+        : fraction <= 2
+            ? 2
+            : fraction <= 5
+                ? 5
+                : 10;
+    return nice * magnitude;
+}
+
+export function tickText(value: number, step: number): string {
+    const absolute = Math.abs(value);
+    if ((absolute !== 0 && absolute < 0.001) || absolute >= 100000) {
+        const decimals = Math.min(
+            15,
+            Math.max(
+                1,
+                Math.ceil(Math.log10(absolute / Math.abs(step))),
+            ),
+        );
+        const [mantissa, exponent] = value.toExponential(decimals).split('e');
+        return `${Number(mantissa)}e${exponent}`;
+    }
+    const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step))));
+    return value.toFixed(decimals);
+}

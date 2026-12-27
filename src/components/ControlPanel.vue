@@ -18,15 +18,22 @@ import {
     isTailLength,
 } from '../parameters';
 import type {
-    TrajectoryMode, ViewerParameters,
+    AttractorParameterValues,
+    TrajectoryMode,
+    ViewerParameters,
     ViewerView,
     VisibleGraphs,
 } from '../parameters';
+import DisplayOptions from './DisplayOptions.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import PaletteSelect from './PaletteSelect.vue';
 import SliderControl from './SliderControl.vue';
 import TrajectoryControl from './TrajectoryControl.vue';
 import ViewControl from './ViewControl.vue';
+import EquationDialog from '../equation/EquationDialog.vue';
+import EquationDisplay from '../equation/EquationDisplay.vue';
+import type { PolynomialStart } from '../equation/polynomial';
+import type { SimulationDiagnostic } from '../simulation';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -35,6 +42,7 @@ const props = defineProps<{
     particleCount: number;
     tail: number;
     autoRotate: boolean;
+    coordinateGrid: boolean;
     palette: PaletteSelection;
     customPalettes: readonly CustomPalette[];
     singleColor: string;
@@ -46,6 +54,8 @@ const props = defineProps<{
     autostart: boolean;
     language: LanguagePreference;
     frameRateLimit: number;
+    customStart: PolynomialStart; allParameters: AttractorParameterValues;
+    diagnostic: SimulationDiagnostic;
 }>();
 
 const emit = defineEmits<{
@@ -60,6 +70,7 @@ const emit = defineEmits<{
     restorePalette: [];
     saveCustomPalette: [value: CustomPalette];
     deleteCustomPalette: [id: string];
+    'update:coordinateGrid': [value: boolean];
     'update:singleColor': [value: string];
     'update:trajectory': [value: TrajectoryMode];
     'update:view': [value: ViewerView];
@@ -75,6 +86,7 @@ const emit = defineEmits<{
     'update:frameRateLimit': [value: number];
     togglePause: [];
     reset: [];
+    'update:customEquation': [parameters: Record<string, number>, start: PolynomialStart];
 }>();
 
 const definition = computed(() => ATTRACTORS[props.attractor]);
@@ -110,16 +122,25 @@ function inputAttractor(event: Event): AttractorKey {
 
         <div class="sec">{{ t('Parameters') }}</div>
         <div id="params">
-            <SliderControl v-for="parameter in definition.spec"
-                           :id="`parameter-${parameter.key}`" :key="parameter.key"
-                           :label="parameter.label"
-                           :model-value="parameters[parameter.key]"
-                           :min="parameter.min"
-                           :max="parameter.max"
-                           :step="parameter.step"
-                           :default-value="parameter.defaultValue"
-                           :is-valid="isFiniteNumber"
-                           @update:model-value="emit('update:parameter', parameter.key, $event)"
+            <EquationDialog
+                v-if="attractor === 'custom'"
+                :parameters="parameters"
+                :start="customStart"
+                :source-parameters="allParameters"
+                @apply="(value, start) => emit('update:customEquation', value, start)"
+            />
+            <SliderControl
+                v-for="parameter in definition.spec"
+                :id="`parameter-${parameter.key}`"
+                :key="parameter.key"
+                :label="parameter.label"
+                :model-value="parameters[parameter.key]"
+                :min="parameter.min"
+                :max="parameter.max"
+                :step="parameter.step"
+                :default-value="parameter.defaultValue"
+                :is-valid="isFiniteNumber"
+                @update:model-value="emit('update:parameter', parameter.key, $event)"
             />
         </div>
 
@@ -165,7 +186,7 @@ function inputAttractor(event: Event): AttractorKey {
         <SliderControl id="tail" :label="t('Tail length (points)')"
                        :model-value="tail"
                        :min="100"
-                       :max="4000"
+                       :max="Math.max(30000, tail)"
                        :step="50"
                        :default-value="DEFAULT_TAIL"
                        integer
@@ -173,16 +194,13 @@ function inputAttractor(event: Event): AttractorKey {
                        @update:model-value="emit('update:tail', $event)"
         />
 
-        <label class="chk">
-            <input
-                id="autorot"
-                type="checkbox"
-                :checked="autoRotate"
-                :disabled="view === '1d'"
-                @change="emit('update:autoRotate', ($event.target as HTMLInputElement).checked)"
-            >
-            {{ t('Auto-rotate') }}
-        </label>
+        <DisplayOptions
+            :auto-rotate="autoRotate"
+            :coordinate-grid="coordinateGrid"
+            :disabled="view === '1d'"
+            @update:auto-rotate="emit('update:autoRotate', $event)"
+            @update:coordinate-grid="emit('update:coordinateGrid', $event)"
+        />
 
         <div class="btns">
             <button id="pause" @click="emit('togglePause')">
@@ -191,20 +209,20 @@ function inputAttractor(event: Event): AttractorKey {
             <button id="reset" @click="emit('reset')">{{ t('Reset') }}</button>
         </div>
 
-        <SettingsDialog :autostart="autostart" :language="language"
-                        :frame-rate-limit="frameRateLimit"
-                        @update:autostart="emit('update:autostart', $event)"
-                        @update:language="emit('update:language', $event)"
-                        @save-parameters="emit('saveParameters')"
-                        @load-parameters="(
-                            value,
-                            onResult,
-                        ) => emit('loadParameters', value, onResult)"
-                        @restore-parameters="emit('restoreParameters')"
-                        @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
+        <SettingsDialog
+            :autostart="autostart"
+            :language="language"
+            :frame-rate-limit="frameRateLimit"
+            @update:autostart="emit('update:autostart', $event)"
+            @update:language="emit('update:language', $event)"
+            @save-parameters="emit('saveParameters')"
+            @load-parameters="(value, onResult) => emit('loadParameters', value, onResult)"
+            @restore-parameters="emit('restoreParameters')"
+            @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
         />
 
-        <div id="eq">
+        <EquationDisplay v-if="attractor === 'custom'" :parameters="parameters" :diagnostic="diagnostic" />
+        <div v-else id="eq">
             <span class="nm">{{ t(definition.name) }}</span>
             <span v-html="definition.equation"></span>
             <span class="ds">{{ t(definition.description) }}</span>

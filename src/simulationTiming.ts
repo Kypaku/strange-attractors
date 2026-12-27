@@ -92,6 +92,11 @@ export class SimulationTiming {
         this.stepAccumulator = 0;
     }
 
+    resetControlElapsed(): void {
+        this.controlElapsed = 0;
+        this.previousFrameTime = -1;
+    }
+
     setFrameRateLimit(value: number): void {
         this.frameInterval = 1 / value;
     }

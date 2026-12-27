@@ -11,6 +11,7 @@ import type {
 } from '../parameters';
 import type { AttractorSimulation } from '../simulation';
 import type { PaletteUpdate } from './useViewerPalettes';
+import type { PolynomialStart } from '../equation/polynomial';
 
 interface ParameterRefs {
     attractor: Ref<AttractorKey>;
@@ -19,10 +20,12 @@ interface ParameterRefs {
     particleCount: Ref<number>;
     tail: Ref<number>;
     autoRotate: Ref<boolean>;
+    coordinateGrid: Ref<boolean>;
     singleColor: Ref<string>;
     trajectory: Ref<TrajectoryMode>;
     view: Ref<ViewerView>;
     graphs: Ref<VisibleGraphs>;
+    customStart: Ref<PolynomialStart>;
 }
 
 interface ApplicationOptions {
@@ -59,12 +62,14 @@ export function useParameterApplication(
                 count: value.particleCount,
                 tail: value.tail,
                 autoRotate: value.autoRotate,
+                coordinateGrid: value.coordinateGrid,
                 palette: paletteUpdate.selection,
                 singleColor: value.singleColor,
                 customPalette,
                 trajectory: value.trajectory,
                 view: value.view,
                 graphs: { ...value.graphs },
+                customStart: [...value.customStart],
             });
         if (!applied) {
             onResult?.(false);
@@ -80,11 +85,13 @@ export function useParameterApplication(
         options.refs.particleCount.value = value.particleCount;
         options.refs.tail.value = value.tail;
         options.refs.autoRotate.value = value.autoRotate;
+        options.refs.coordinateGrid.value = value.coordinateGrid;
         options.commitImport(paletteUpdate);
         options.refs.singleColor.value = value.singleColor;
         options.refs.trajectory.value = value.trajectory;
         options.refs.view.value = value.view;
         options.refs.graphs.value = { ...value.graphs };
+        options.refs.customStart.value = [...value.customStart];
         options.persist();
         onResult?.(true);
     };

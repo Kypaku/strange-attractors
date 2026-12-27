@@ -23,13 +23,26 @@ type ApplyPalette = (
 
 export function useViewerPalettes(
     initial: PaletteSelection,
+    imported: CustomPalette | undefined,
     apply: ApplyPalette,
     persist: () => void,
 ) {
-    const customPalettes = ref(loadCustomPalettes());
-    const selection = findCustomPalette(customPalettes.value, initial)
-        || !initial.startsWith('custom:')
-        ? initial
+    const storedPalettes = loadCustomPalettes();
+    const importedPalette = imported
+        ? importCustomPalette(storedPalettes, imported)
+        : null;
+    const customPalettes = ref(
+        importedPalette?.palettes ?? storedPalettes,
+    );
+    if (importedPalette) {
+        saveCustomPalettes(importedPalette.palettes);
+    }
+    const requestedSelection = initial === customPaletteSelection(imported?.id ?? '')
+        ? importedPalette?.selection ?? initial
+        : initial;
+    const selection = findCustomPalette(customPalettes.value, requestedSelection)
+        || !requestedSelection.startsWith('custom:')
+        ? requestedSelection
         : DEFAULT_PALETTE;
     const palette = ref<PaletteSelection>(selection);
 
@@ -79,7 +92,12 @@ export function useViewerPalettes(
     ): PaletteUpdate {
         if (imported) {
             const result = importCustomPalette(customPalettes.value, imported);
-            return result;
+            return {
+                palettes: result.palettes,
+                selection: selection === customPaletteSelection(imported.id)
+                    ? result.selection
+                    : selection,
+            };
         }
         return {
             palettes: [...customPalettes.value],

@@ -5,6 +5,7 @@ import type {
     VisibleGraphs,
 } from '../parameters';
 import type { ParticleBuffers } from '../simulationParticles';
+import { niceStep, tickText } from './timeGraphScale';
 
 const AXES: readonly GraphAxis[] = ['x', 'y', 'z'];
 const AXIS_INDEX: Record<GraphAxis, number> = { x: 0, y: 1, z: 2 };
@@ -26,29 +27,6 @@ function createScale(): VerticalScale {
         step: 0.5,
         initialized: false,
     };
-}
-
-function niceStep(range: number, targetTicks: number): number {
-    const rough = Math.max(range, Number.EPSILON) / targetTicks;
-    const magnitude = 10 ** Math.floor(Math.log10(rough));
-    const fraction = rough / magnitude;
-    const nice = fraction <= 1
-        ? 1
-        : fraction <= 2
-            ? 2
-            : fraction <= 5
-                ? 5
-                : 10;
-    return nice * magnitude;
-}
-
-function tickText(value: number, step: number): string {
-    const absolute = Math.abs(value);
-    if ((absolute !== 0 && absolute < 0.001) || absolute >= 100000) {
-        return value.toExponential(1);
-    }
-    const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step))));
-    return value.toFixed(decimals);
 }
 
 export class TimeGraphRenderer {
@@ -215,7 +193,11 @@ export class TimeGraphRenderer {
         ) {
             return;
         }
-        const padding = Math.max(1, (maximum - minimum) * 0.12);
+        const padding = Math.max(
+            1,
+            (maximum - minimum) * 0.12,
+            Math.max(Math.abs(minimum), Math.abs(maximum)) * 1e-6,
+        );
         minimum -= padding;
         maximum += padding;
         const step = niceStep(

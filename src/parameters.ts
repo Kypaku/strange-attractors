@@ -8,6 +8,10 @@ import {
     isSingleColor,
 } from './palettes';
 import type { CustomPalette, PaletteSelection } from './palettes';
+import {
+    DEFAULT_CUSTOM_START,
+} from './equation/polynomial';
+import type { PolynomialStart } from './equation/polynomial';
 
 export const PARAMETERS_FORMAT = 'strange-attractors';
 export const PARAMETERS_FORMAT_VERSION = 1;
@@ -31,6 +35,8 @@ export interface ViewerParameters {
     view: ViewerView;
     graphs: VisibleGraphs;
     customPalette?: CustomPalette;
+    coordinateGrid: boolean;
+    customStart: PolynomialStart;
 }
 
 interface ParameterFile {
@@ -84,9 +90,9 @@ function normalizeGraphs(value: unknown): VisibleGraphs {
         return { ...DEFAULT_GRAPHS };
     }
     const graphs = {
-        x: value.x === true,
-        y: value.y === true,
-        z: value.z === true,
+        x: typeof value.x === 'boolean' ? value.x : DEFAULT_GRAPHS.x,
+        y: typeof value.y === 'boolean' ? value.y : DEFAULT_GRAPHS.y,
+        z: typeof value.z === 'boolean' ? value.z : DEFAULT_GRAPHS.z,
     };
     return graphs.x || graphs.y || graphs.z
         ? graphs
@@ -108,16 +114,28 @@ export function createDefaultParameters(): ViewerParameters {
         particleCount: DEFAULT_PARTICLE_COUNT,
         tail: DEFAULT_TAIL,
         autoRotate: false,
+        coordinateGrid: false,
         palette: DEFAULT_PALETTE,
         singleColor: DEFAULT_SINGLE_COLOR,
         trajectory: DEFAULT_TRAJECTORY,
         view: DEFAULT_VIEW,
         graphs: { ...DEFAULT_GRAPHS },
+        customStart: [...DEFAULT_CUSTOM_START] as PolynomialStart,
     };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeCustomStart(value: unknown): PolynomialStart {
+    const defaults = DEFAULT_CUSTOM_START;
+    if (Array.isArray(value)) {
+        return [0, 1, 2].map((index) =>
+            isFiniteNumber(value[index]) ? value[index] : defaults[index],
+        ) as PolynomialStart;
+    }
+    return [...defaults] as PolynomialStart;
 }
 
 function normalizeAttractorParameters(
@@ -132,6 +150,15 @@ function normalizeAttractorParameters(
         parameters[spec.key] = isFiniteNumber(parameter)
             ? parameter
             : defaults[spec.key];
+    }
+    if (key === 'custom') {
+        const custom: AttractorParameters = {};
+        for (const coefficient of Object.keys(defaults)) {
+            custom[coefficient] = isFiniteNumber(stored[coefficient])
+                ? stored[coefficient]
+                : defaults[coefficient];
+        }
+        return custom;
     }
     return parameters;
 }
@@ -165,6 +192,9 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
         palette: isPaletteSelection(stored.palette)
             ? stored.palette
             : defaults.palette,
+        coordinateGrid: typeof stored.coordinateGrid === 'boolean'
+            ? stored.coordinateGrid
+            : defaults.coordinateGrid,
         singleColor: isSingleColor(stored.singleColor)
             ? stored.singleColor
             : defaults.singleColor,
@@ -176,6 +206,7 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
         view: isViewerView(stored.view) ? stored.view : defaults.view,
         graphs: normalizeGraphs(stored.graphs),
         customPalette: normalizeCustomPalette(stored.customPalette) ?? undefined,
+        customStart: normalizeCustomStart(stored.customStart),
     };
 }
 
@@ -195,48 +226,6 @@ export function parametersFromStorageJson(value: string): ViewerParameters {
     return parseStoredParameters(value);
 }
 
-function isValidParameters(value: unknown): value is ViewerParameters {
-    if (!isRecord(value) || !isAttractorKey(value.attractor)) {
-        return false;
-    }
-    if (
-        !isPositiveDt(value.dt)
-        || !isParticleCount(value.particleCount)
-        || !isTailLength(value.tail)
-        || typeof value.autoRotate !== 'boolean'
-        || ('palette' in value && !isPaletteSelection(value.palette))
-        || ('singleColor' in value && !isSingleColor(value.singleColor))
-        || ('trajectory' in value && !isTrajectoryMode(value.trajectory))
-        || (
-            !('trajectory' in value)
-            && 'trajectoryMode' in value
-            && !isTrajectoryMode(value.trajectoryMode)
-        )
-        || ('view' in value && !isViewerView(value.view))
-        || !isRecord(value.attractorParameters)
-    ) {
-        return false;
-    }
-    if (isRecord(value.customPalette)
-        && !normalizeCustomPalette(value.customPalette)) {
-        return false;
-    }
-
-    const attractorParameters = value.attractorParameters;
-    for (const key of ATTRACTOR_KEYS) {
-        const parameters = attractorParameters[key];
-        if (!isRecord(parameters)) {
-            return false;
-        }
-        for (const spec of ATTRACTORS[key].spec) {
-            if (!isFiniteNumber(parameters[spec.key])) {
-                return false;
-            }
-        }
-    }
-    return true;
-}
-
 export function parametersToFileJson(parameters: ViewerParameters): string {
     const file: ParameterFile = {
         format: PARAMETERS_FORMAT,
@@ -252,16 +241,11 @@ export function parametersFromFileJson(value: string): ViewerParameters | null {
         if (!isRecord(parsed)
             || parsed.format !== PARAMETERS_FORMAT
             || parsed.version !== PARAMETERS_FORMAT_VERSION
-            || !isValidParameters(parsed.parameters)
+            || !isRecord(parsed.parameters)
         ) {
             return null;
         }
-        const parameters = normalizeStoredParameters(parsed.parameters);
-        if (parameters.palette.startsWith('custom:')
-            && !parameters.customPalette) {
-            return null;
-        }
-        return parameters;
+        return normalizeStoredParameters(parsed.parameters);
     } catch {
         return null;
     }
