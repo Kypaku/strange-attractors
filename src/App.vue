@@ -4,6 +4,7 @@ import { ATTRACTORS } from './attractors';
 import type { AttractorKey } from './attractors';
 import ControlPanel from './components/ControlPanel.vue';
 import { useSettings } from './composables/useSettings';
+import { t } from './i18n';
 import { AttractorSimulation } from './simulation';
 
 const { settings, setAutostart } = useSettings();
@@ -16,6 +17,7 @@ const dt = ref(0.005);
 const particleCount = ref(8);
 const tail = ref(1500);
 const paused = ref(!settings.autostart);
+const started = ref(settings.autostart);
 const fps = ref('');
 
 let simulation: AttractorSimulation | null = null;
@@ -79,12 +81,14 @@ function updateAutoRotate(value: boolean): void {
 
 function togglePause(): void {
     paused.value = !paused.value;
+    started.value = true;
     simulation?.setPaused(paused.value);
 }
 
 function reset(): void {
     simulation?.reset();
     paused.value = false;
+    started.value = true;
 }
 </script>
 
@@ -97,6 +101,7 @@ function reset(): void {
         :particle-count="particleCount"
         :tail="tail"
         :paused="paused"
+        :started="started"
         :autostart="settings.autostart"
         @update:attractor="updateAttractor"
         @update:parameter="updateParameter"
@@ -109,7 +114,7 @@ function reset(): void {
         @reset="reset"
     />
     <div id="hint">
-        ЛКМ — вращение · колесо — масштаб · ПКМ — панорама · «Сброс» вписывает аттрактор в кадр
+        {{ t('LMB — rotate · scroll — zoom · RMB — pan · “Reset” fits the attractor in view') }}
     </div>
     <div id="fps">{{ fps }}</div>
 </template>

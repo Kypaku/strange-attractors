@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { ATTRACTOR_KEYS, ATTRACTORS } from '../attractors';
 import type { AttractorKey } from '../attractors';
+import { t } from '../i18n';
 import SettingsDialog from './SettingsDialog.vue';
 
 const props = defineProps<{
@@ -11,6 +12,7 @@ const props = defineProps<{
     particleCount: number;
     tail: number;
     paused: boolean;
+    started: boolean;
     autostart: boolean;
 }>();
 
@@ -52,23 +54,23 @@ function inputAttractor(event: Event): AttractorKey {
 
 <template>
     <div id="panel">
-        <h1>Странные аттракторы</h1>
+        <h1>{{ t('Strange Attractors') }}</h1>
         <div class="sub">
-            интерактивная визуализация · метод Рунге–Кутты 4-го порядка
+            {{ t('Interactive visualization · fourth-order Runge–Kutta method') }}
         </div>
 
-        <div class="sec">Система</div>
+        <div class="sec">{{ t('System') }}</div>
         <select
             id="attractor"
             :value="attractor"
             @change="emit('update:attractor', inputAttractor($event))"
         >
             <option v-for="key in ATTRACTOR_KEYS" :key="key" :value="key">
-                {{ ATTRACTORS[key].name }}
+                {{ t(ATTRACTORS[key].name) }}
             </option>
         </select>
 
-        <div class="sec">Параметры</div>
+        <div class="sec">{{ t('Parameters') }}</div>
         <div id="params">
             <template v-for="parameter in definition.spec" :key="parameter.key">
                 <div class="lv">
@@ -86,9 +88,9 @@ function inputAttractor(event: Event): AttractorKey {
             </template>
         </div>
 
-        <div class="sec">Симуляция</div>
+        <div class="sec">{{ t('Simulation') }}</div>
         <div class="lv">
-            <span>Шаг интегрирования dt</span>
+            <span>{{ t('Integration step dt') }}</span>
             <b>{{ format(dt) }}</b>
         </div>
         <input
@@ -102,7 +104,7 @@ function inputAttractor(event: Event): AttractorKey {
         >
 
         <div class="lv">
-            <span>Частицы</span>
+            <span>{{ t('Particles') }}</span>
             <b>{{ particleCount }}</b>
         </div>
         <input
@@ -116,7 +118,7 @@ function inputAttractor(event: Event): AttractorKey {
         >
 
         <div class="lv">
-            <span>Длина хвоста (точек)</span>
+            <span>{{ t('Tail length (points)') }}</span>
             <b>{{ tail }}</b>
         </div>
         <input
@@ -135,14 +137,14 @@ function inputAttractor(event: Event): AttractorKey {
                 type="checkbox"
                 @change="emit('update:autoRotate', ($event.target as HTMLInputElement).checked)"
             >
-            Автоповорот
+            {{ t('Auto-rotate') }}
         </label>
 
         <div class="btns">
             <button id="pause" @click="emit('togglePause')">
-                {{ paused ? 'Продолжить' : 'Пауза' }}
+                {{ t(!started ? 'Start' : paused ? 'Resume' : 'Pause') }}
             </button>
-            <button id="reset" @click="emit('reset')">Сброс</button>
+            <button id="reset" @click="emit('reset')">{{ t('Reset') }}</button>
         </div>
 
         <SettingsDialog
@@ -151,9 +153,9 @@ function inputAttractor(event: Event): AttractorKey {
         />
 
         <div id="eq">
-            <span class="nm">{{ definition.name }}</span>
+            <span class="nm">{{ t(definition.name) }}</span>
             <span v-html="definition.equation"></span>
-            <span class="ds">{{ definition.description }}</span>
+            <span class="ds">{{ t(definition.description) }}</span>
         </div>
     </div>
 </template>

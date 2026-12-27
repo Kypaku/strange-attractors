@@ -1,0 +1,40 @@
+const ru: Record<string, string> = {
+    'Strange Attractors': 'Странные аттракторы',
+    'Interactive visualization · fourth-order Runge–Kutta method':
+        'интерактивная визуализация · метод Рунге–Кутты 4-го порядка',
+    'System': 'Система',
+    'Parameters': 'Параметры',
+    'Simulation': 'Симуляция',
+    'Integration step dt': 'Шаг интегрирования dt',
+    'Particles': 'Частицы',
+    'Tail length (points)': 'Длина хвоста (точек)',
+    'Auto-rotate': 'Автоповорот',
+    'Start': 'Старт',
+    'Pause': 'Пауза',
+    'Resume': 'Продолжить',
+    'Reset': 'Сброс',
+    'Settings': 'Настройки',
+    'Close settings': 'Закрыть настройки',
+    'Autostart': 'Автостарт',
+    'Starts the simulation automatically the next time the page opens.':
+        'Запускает симуляцию автоматически при следующем открытии страницы.',
+    'LMB — rotate · scroll — zoom · RMB — pan · “Reset” fits the attractor in view':
+        'ЛКМ — вращение · колесо — масштаб · ПКМ — панорама · «Сброс» вписывает аттрактор в кадр',
+    'Lorenz': 'Лоренц',
+    'A Rayleigh convection model (1963): a two-winged “butterfly.”':
+        'Модель конвекции Рэлея (1963): «бабочка» с двумя крыльями.',
+    'Rössler': 'Рёсслер',
+    'A ribbon winding into a spiral, with just one nonlinear term.':
+        'Лента, наворачиваемая на спираль; один нелинейный член.',
+    'Aizawa': 'Айзава',
+    'A torus-like attractor pierced by the z-axis.':
+        'Торообразный аттрактор, «пронзаемый» осью z.',
+    'Thomas': 'Томас',
+    'Cyclically symmetric; a slow drift through a lattice of sine waves.':
+        'Циклически симметричный; медленное блуждание в решётке синусов.',
+    'Halvorsen': 'Халворсен',
+    'Cyclically symmetric, with three curved “wings.”':
+        'Циклически симметричный; три изогнутых «крыла».',
+};
+
+export default ru;
