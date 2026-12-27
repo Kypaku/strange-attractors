@@ -40,6 +40,7 @@ export interface SimulationOptions {
 
 export class AttractorSimulation {
     private readonly host: HTMLElement;
+    private readonly panel = document.getElementById('panel');
     private readonly renderer: THREE.WebGLRenderer;
     private readonly scene = new THREE.Scene();
     private readonly camera: THREE.PerspectiveCamera;
@@ -51,12 +52,17 @@ export class AttractorSimulation {
     private readonly headPositionAttribute: THREE.BufferAttribute;
     private readonly headGeometry: THREE.BufferGeometry;
     private readonly clock = new THREE.Clock();
+    private readonly resizeObserver: ResizeObserver;
     private readonly state: SimulationState;
     private readonly onFps: (fps: string) => void;
     private frameId = 0;
     private fpsAccumulator = 0;
     private fpsCount = 0;
     private disposed = false;
+    private resizePending = true;
+    private viewportLeft = -1;
+    private viewportWidth = -1;
+    private viewportHeight = -1;
 
     constructor(host: HTMLElement, options: SimulationOptions) {
         this.host = host;
@@ -71,13 +77,14 @@ export class AttractorSimulation {
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
         this.renderer.setClearColor(0x05070a, 1);
+        this.renderer.domElement.style.position = 'fixed';
+        this.renderer.domElement.style.top = '0';
         this.host.appendChild(this.renderer.domElement);
 
         this.camera = new THREE.PerspectiveCamera(
             50,
-            window.innerWidth / window.innerHeight,
+            1,
             0.1,
             5000,
         );
@@ -152,7 +159,12 @@ export class AttractorSimulation {
         heads.frustumCulled = false;
         this.scene.add(heads);
 
-        window.addEventListener('resize', this.resize);
+        this.resizeObserver = new ResizeObserver(this.requestResize);
+        if (this.panel) {
+            this.resizeObserver.observe(this.panel);
+        }
+        window.addEventListener('resize', this.requestResize);
+        this.resizeCanvas();
         this.updateColors();
         this.rebuild(true);
         this.frameId = window.requestAnimationFrame(this.animate);
@@ -220,7 +232,9 @@ export class AttractorSimulation {
         }
         this.disposed = true;
         window.cancelAnimationFrame(this.frameId);
-        window.removeEventListener('resize', this.resize);
+        window.removeEventListener('resize', this.requestResize);
+        this.resizeObserver.disconnect();
+        document.documentElement.style.removeProperty('--panel-edge');
         this.controls.dispose();
         for (const particle of this.particles) {
             particle.geometry.dispose();
@@ -238,60 +252,179 @@ export class AttractorSimulation {
         particle.geometry.setDrawRange(0, 0);
     }
 
-    // Автоподбор центра и масштаба: пробная траектория -> bounding box -> камера
+    // Автоподбор центра и масштаба: пробная траектория -> проекция -> камера
     private fitView(start: Vector3Tuple, definition: AttractorDefinition): void {
         const sample: Vector3Tuple = [start[0], start[1], start[2]];
         const step = this.state.dt;
         const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / step)));
-        let minX = Infinity;
-        let minY = Infinity;
-        let minZ = Infinity;
-        let maxX = -Infinity;
-        let maxY = -Infinity;
-        let maxZ = -Infinity;
+        const points = new Float64Array(sampleCount * 3);
+        const direction = new THREE.Vector3(0.6, 0.35, 1).normalize();
+        const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
+        const up = new THREE.Vector3().crossVectors(direction, right);
+        let pointCount = 0;
 
         for (let index = 0; index < sampleCount; index++) {
             rk4(sample, definition.derivative, definition.parameters, step);
             if (!isStateValid(sample)) {
                 copyState(sample, start);
-                continue;
             }
-            if (sample[0] < minX) minX = sample[0];
-            if (sample[0] > maxX) maxX = sample[0];
-            if (sample[1] < minY) minY = sample[1];
-            if (sample[1] > maxY) maxY = sample[1];
-            if (sample[2] < minZ) minZ = sample[2];
-            if (sample[2] > maxZ) maxZ = sample[2];
+            points[pointCount * 3] = sample[0];
+            points[pointCount * 3 + 1] = sample[1];
+            points[pointCount * 3 + 2] = sample[2];
+            pointCount++;
         }
 
-        if (!Number.isFinite(minX)) {
-            minX = -1;
-            minY = -1;
-            minZ = -1;
-            maxX = 1;
-            maxY = 1;
-            maxZ = 1;
+        let minRight = Infinity;
+        let minUp = Infinity;
+        let minDepth = Infinity;
+        let maxRight = -Infinity;
+        let maxUp = -Infinity;
+        let maxDepth = -Infinity;
+        for (let index = 0; index < pointCount; index++) {
+            const offset = index * 3;
+            const x = points[offset];
+            const y = points[offset + 1];
+            const z = points[offset + 2];
+            const pointRight = x * right.x + y * right.y + z * right.z;
+            const pointUp = x * up.x + y * up.y + z * up.z;
+            const pointDepth = x * direction.x + y * direction.y + z * direction.z;
+            minRight = Math.min(minRight, pointRight);
+            minUp = Math.min(minUp, pointUp);
+            minDepth = Math.min(minDepth, pointDepth);
+            maxRight = Math.max(maxRight, pointRight);
+            maxUp = Math.max(maxUp, pointUp);
+            maxDepth = Math.max(maxDepth, pointDepth);
+            points[offset] = pointRight;
+            points[offset + 1] = pointUp;
+            points[offset + 2] = pointDepth;
         }
-        const radiusCandidate = 0.5 * Math.max(maxX - minX, maxY - minY, maxZ - minZ);
-        const radius =
-            Number.isFinite(radiusCandidate) && radiusCandidate > 1e-6
-                ? radiusCandidate
-                : 1;
-        const centerX = (minX + maxX) / 2;
-        const centerY = (minY + maxY) / 2;
-        const centerZ = (minZ + maxZ) / 2;
+
+        const centerDepth = 0.5 * (minDepth + maxDepth);
         const tangent = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-        const distance = radius * 1.25 / Math.min(tangent, tangent * this.camera.aspect);
-        const direction = new THREE.Vector3(0.6, 0.35, 1).normalize();
-
-        this.controls.target.set(centerX, centerY, centerZ);
-        this.camera.position.set(
-            centerX + direction.x * distance,
-            centerY + direction.y * distance,
-            centerZ + direction.z * distance,
+        const aspect = Math.max(this.camera.aspect, Number.EPSILON);
+        const targetFill = 2 * 0.85;
+        const extent = Math.max(
+            maxRight - minRight,
+            maxUp - minUp,
+            maxDepth - minDepth,
         );
-        this.camera.near = Math.max(distance * 0.01, 0.01);
-        this.camera.far = distance * 100 + radius * 20;
+
+        if (
+            pointCount === 0 ||
+            !Number.isFinite(extent) ||
+            extent <= 1e-6
+        ) {
+            this.controls.target.set(start[0], start[1], start[2]);
+            this.camera.position.set(
+                start[0] + direction.x,
+                start[1] + direction.y,
+                start[2] + direction.z,
+            );
+            this.camera.near = 0.01;
+            this.camera.far = 100;
+            this.camera.updateProjectionMatrix();
+            this.controls.update();
+            return;
+        }
+
+        const fitProjection = (distance: number): [number, number, number] => {
+            let centerRight = 0;
+            let centerUp = 0;
+            let low = minRight;
+            let high = maxRight;
+            for (let iteration = 0; iteration < 24; iteration++) {
+                centerRight = 0.5 * (low + high);
+                let minProjected = Infinity;
+                let maxProjected = -Infinity;
+                for (let index = 0; index < pointCount; index++) {
+                    const offset = index * 3;
+                    const depth = distance + centerDepth - points[offset + 2];
+                    const projected =
+                        (points[offset] - centerRight) / (depth * tangent * aspect);
+                    minProjected = Math.min(minProjected, projected);
+                    maxProjected = Math.max(maxProjected, projected);
+                }
+                if (minProjected + maxProjected > 0) {
+                    low = centerRight;
+                } else {
+                    high = centerRight;
+                }
+            }
+
+            low = minUp;
+            high = maxUp;
+            for (let iteration = 0; iteration < 24; iteration++) {
+                centerUp = 0.5 * (low + high);
+                let minProjected = Infinity;
+                let maxProjected = -Infinity;
+                for (let index = 0; index < pointCount; index++) {
+                    const offset = index * 3;
+                    const depth = distance + centerDepth - points[offset + 2];
+                    const projected =
+                        (points[offset + 1] - centerUp) / (depth * tangent);
+                    minProjected = Math.min(minProjected, projected);
+                    maxProjected = Math.max(maxProjected, projected);
+                }
+                if (minProjected + maxProjected > 0) {
+                    low = centerUp;
+                } else {
+                    high = centerUp;
+                }
+            }
+
+            let minX = Infinity;
+            let minY = Infinity;
+            let maxX = -Infinity;
+            let maxY = -Infinity;
+            for (let index = 0; index < pointCount; index++) {
+                const offset = index * 3;
+                const depth = distance + centerDepth - points[offset + 2];
+                const x = (points[offset] - centerRight) / (depth * tangent * aspect);
+                const y = (points[offset + 1] - centerUp) / (depth * tangent);
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+            return [Math.max(maxX - minX, maxY - minY), centerRight, centerUp];
+        };
+
+        const depthExtent = maxDepth - minDepth;
+        let lowDistance = maxDepth - centerDepth + Math.max(depthExtent, extent, 1) * 1e-6;
+        let highDistance = Math.max(lowDistance * 2, 1);
+        while (fitProjection(highDistance)[0] > targetFill) {
+            highDistance *= 2;
+        }
+        for (let iteration = 0; iteration < 36; iteration++) {
+            const distance = 0.5 * (lowDistance + highDistance);
+            if (fitProjection(distance)[0] > targetFill) {
+                lowDistance = distance;
+            } else {
+                highDistance = distance;
+            }
+        }
+
+        const [, centerRight, centerUp] = fitProjection(highDistance);
+        const closestDistance = highDistance + centerDepth - maxDepth;
+        const farthestDistance = highDistance + centerDepth - minDepth;
+        const target = new THREE.Vector3()
+            .copy(right)
+            .multiplyScalar(centerRight)
+            .addScaledVector(up, centerUp)
+            .addScaledVector(direction, centerDepth);
+        const distance = highDistance;
+
+        this.controls.target.copy(target);
+        this.camera.position.set(
+            target.x + direction.x * distance,
+            target.y + direction.y * distance,
+            target.z + direction.z * distance,
+        );
+        this.camera.near = Math.min(
+            closestDistance * 0.5,
+            Math.max(closestDistance * 0.01, Number.EPSILON),
+        );
+        this.camera.far = Math.max(farthestDistance * 100, 1);
         this.camera.updateProjectionMatrix();
         this.controls.update();
     }
@@ -350,11 +483,32 @@ export class AttractorSimulation {
         this.headGeometry.setDrawRange(0, this.state.count);
     }
 
-    private readonly resize = (): void => {
-        this.camera.aspect = window.innerWidth / window.innerHeight;
-        this.camera.updateProjectionMatrix();
-        this.renderer.setSize(window.innerWidth, window.innerHeight);
+    private readonly requestResize = (): void => {
+        this.resizePending = true;
     };
+
+    private resizeCanvas(): void {
+        const panelEdge = this.panel?.getBoundingClientRect().right ?? 0;
+        const width = Math.max(1, window.innerWidth - panelEdge);
+        const height = Math.max(1, window.innerHeight);
+        if (
+            panelEdge === this.viewportLeft &&
+            width === this.viewportWidth &&
+            height === this.viewportHeight
+        ) {
+            this.resizePending = false;
+            return;
+        }
+        this.viewportLeft = panelEdge;
+        this.viewportWidth = width;
+        this.viewportHeight = height;
+        this.renderer.domElement.style.left = `${panelEdge}px`;
+        this.renderer.setSize(width, height);
+        document.documentElement.style.setProperty('--panel-edge', `${panelEdge}px`);
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+        this.resizePending = false;
+    }
 
     // ——— главный цикл ———
     private readonly animate = (): void => {
@@ -362,6 +516,9 @@ export class AttractorSimulation {
             return;
         }
         this.frameId = window.requestAnimationFrame(this.animate);
+        if (this.resizePending) {
+            this.resizeCanvas();
+        }
         const elapsed = this.clock.getDelta();
         this.fpsAccumulator += elapsed;
         this.fpsCount++;

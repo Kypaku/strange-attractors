@@ -241,7 +241,7 @@ button:hover {
 
 #hint {
     position: fixed;
-    left: 316px;
+    left: calc(var(--panel-edge, 0px) + 12px);
     bottom: 10px;
     color: #586274;
     font-size: 12px;

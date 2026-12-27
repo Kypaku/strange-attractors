@@ -115,7 +115,8 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
             output[1] = Math.sin(z) - parameters.b * y;
             output[2] = Math.sin(x) - parameters.b * z;
         },
-        start: [1, 1, 1],
+        // Несимметричная точка не позволяет остаться на оси x = y = z в неподвижной точке.
+        start: [1.1, 1.1, -0.01],
     }),
     halvorsen: defineAttractor({
         name: 'Халворсен',
