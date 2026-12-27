@@ -1,0 +1,110 @@
+<script setup lang="ts">
+import { onBeforeUnmount, onMounted, ref, shallowReactive } from 'vue';
+import { ATTRACTORS } from './attractors';
+import type { AttractorKey } from './attractors';
+import ControlPanel from './components/ControlPanel.vue';
+import { AttractorSimulation } from './simulation';
+
+const sceneHost = ref<HTMLElement | null>(null);
+const attractor = ref<AttractorKey>('lorenz');
+const parameters = shallowReactive<Record<string, number>>({
+    ...ATTRACTORS.lorenz.parameters,
+});
+const dt = ref(0.005);
+const particleCount = ref(8);
+const tail = ref(1500);
+const paused = ref(false);
+const fps = ref('');
+
+let simulation: AttractorSimulation | null = null;
+
+onMounted(() => {
+    if (!sceneHost.value) {
+        return;
+    }
+    simulation = new AttractorSimulation(sceneHost.value, {
+        attractor: attractor.value,
+        dt: dt.value,
+        count: particleCount.value,
+        tail: tail.value,
+        onFps: (value) => {
+            fps.value = value;
+        },
+    });
+});
+
+onBeforeUnmount(() => {
+    simulation?.dispose();
+});
+
+function replaceParameters(key: AttractorKey): void {
+    for (const parameter in parameters) {
+        delete parameters[parameter];
+    }
+    Object.assign(parameters, ATTRACTORS[key].parameters);
+}
+
+function updateAttractor(value: AttractorKey): void {
+    attractor.value = value;
+    replaceParameters(value);
+    simulation?.setAttractor(value);
+}
+
+function updateParameter(key: string, value: number): void {
+    parameters[key] = value;
+    simulation?.setParameter(key, value);
+}
+
+function updateDt(value: number): void {
+    dt.value = value;
+    simulation?.setDt(value);
+}
+
+function updateParticleCount(value: number): void {
+    particleCount.value = value;
+    simulation?.setParticleCount(value);
+}
+
+function updateTail(value: number): void {
+    tail.value = value;
+    simulation?.setTail(value);
+}
+
+function updateAutoRotate(value: boolean): void {
+    simulation?.setAutoRotate(value);
+}
+
+function togglePause(): void {
+    paused.value = !paused.value;
+    simulation?.setPaused(paused.value);
+}
+
+function reset(): void {
+    simulation?.reset();
+    paused.value = false;
+}
+</script>
+
+<template>
+    <div ref="sceneHost" class="scene-host"></div>
+    <ControlPanel
+        :attractor="attractor"
+        :parameters="parameters"
+        :dt="dt"
+        :particle-count="particleCount"
+        :tail="tail"
+        :paused="paused"
+        @update:attractor="updateAttractor"
+        @update:parameter="updateParameter"
+        @update:dt="updateDt"
+        @update:particle-count="updateParticleCount"
+        @update:tail="updateTail"
+        @update:auto-rotate="updateAutoRotate"
+        @toggle-pause="togglePause"
+        @reset="reset"
+    />
+    <div id="hint">
+        ЛКМ — вращение · колесо — масштаб · ПКМ — панорама · «Сброс» вписывает аттрактор в кадр
+    </div>
+    <div id="fps">{{ fps }}</div>
+</template>
