@@ -1,5 +1,12 @@
 import { ATTRACTOR_KEYS, ATTRACTORS } from './attractors';
 import type { AttractorKey, AttractorParameters } from './attractors';
+import {
+    DEFAULT_PALETTE,
+    DEFAULT_SINGLE_COLOR,
+    isPaletteKey,
+    isSingleColor,
+} from './palettes';
+import type { PaletteKey } from './palettes';
 
 export const PARAMETERS_FORMAT = 'strange-attractors';
 export const PARAMETERS_FORMAT_VERSION = 1;
@@ -13,6 +20,8 @@ export interface ViewerParameters {
     particleCount: number;
     tail: number;
     autoRotate: boolean;
+    palette: PaletteKey;
+    singleColor: string;
 }
 
 interface ParameterFile {
@@ -61,6 +70,8 @@ export function createDefaultParameters(): ViewerParameters {
         particleCount: DEFAULT_PARTICLE_COUNT,
         tail: DEFAULT_TAIL,
         autoRotate: false,
+        palette: DEFAULT_PALETTE,
+        singleColor: DEFAULT_SINGLE_COLOR,
     };
 }
 
@@ -110,6 +121,12 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
         autoRotate: typeof stored.autoRotate === 'boolean'
             ? stored.autoRotate
             : defaults.autoRotate,
+        palette: isPaletteKey(stored.palette)
+            ? stored.palette
+            : defaults.palette,
+        singleColor: isSingleColor(stored.singleColor)
+            ? stored.singleColor
+            : defaults.singleColor,
     };
 }
 
@@ -138,6 +155,8 @@ function isValidParameters(value: unknown): value is ViewerParameters {
         || !isParticleCount(value.particleCount)
         || !isTailLength(value.tail)
         || typeof value.autoRotate !== 'boolean'
+        || ('palette' in value && !isPaletteKey(value.palette))
+        || ('singleColor' in value && !isSingleColor(value.singleColor))
         || !isRecord(value.attractorParameters)
     ) {
         return false;

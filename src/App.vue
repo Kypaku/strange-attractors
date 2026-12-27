@@ -6,6 +6,7 @@ import ControlPanel from './components/ControlPanel.vue';
 import { useSettings } from './composables/useSettings';
 import { t } from './i18n';
 import { downloadParameters } from './parameterFiles';
+import type { PaletteKey } from './palettes';
 import { loadParameters, saveParameters } from './parameterStorage';
 import { createDefaultParameters } from './parameters';
 import type {
@@ -31,6 +32,8 @@ const dt = ref(initialParameters.dt);
 const particleCount = ref(initialParameters.particleCount);
 const tail = ref(initialParameters.tail);
 const autoRotate = ref(initialParameters.autoRotate);
+const palette = ref<PaletteKey>(initialParameters.palette);
+const singleColor = ref(initialParameters.singleColor);
 const paused = ref(!settings.autostart);
 const hasStarted = ref(settings.autostart);
 const fps = ref('');
@@ -49,6 +52,8 @@ onMounted(() => {
         tail: tail.value,
         paused: paused.value,
         autoRotate: autoRotate.value,
+        palette: palette.value,
+        singleColor: singleColor.value,
         frameRateLimit: settings.frameRateLimit,
         onFps: (value) => {
             fps.value = value;
@@ -78,6 +83,8 @@ function parameterSnapshot(): ViewerParameters {
         particleCount: particleCount.value,
         tail: tail.value,
         autoRotate: autoRotate.value,
+        palette: palette.value,
+        singleColor: singleColor.value,
     };
 }
 
@@ -96,6 +103,8 @@ function applyParameters(
         count: value.particleCount,
         tail: value.tail,
         autoRotate: value.autoRotate,
+        palette: value.palette,
+        singleColor: value.singleColor,
     });
     if (!applied) {
         onResult?.(false);
@@ -110,6 +119,8 @@ function applyParameters(
     particleCount.value = value.particleCount;
     tail.value = value.tail;
     autoRotate.value = value.autoRotate;
+    palette.value = value.palette;
+    singleColor.value = value.singleColor;
     persistParameters();
     onResult?.(true);
 }
@@ -157,6 +168,18 @@ function updateAutoRotate(value: boolean): void {
     persistParameters();
 }
 
+function updatePalette(value: PaletteKey): void {
+    palette.value = value;
+    simulation?.setPalette(value, singleColor.value);
+    persistParameters();
+}
+
+function updateSingleColor(value: string): void {
+    singleColor.value = value;
+    simulation?.setPalette(palette.value, value);
+    persistParameters();
+}
+
 function saveParameterFile(): void {
     downloadParameters(parameterSnapshot());
 }
@@ -187,6 +210,8 @@ function reset(): void {
         :particle-count="particleCount"
         :tail="tail"
         :auto-rotate="autoRotate"
+        :palette="palette"
+        :single-color="singleColor"
         :paused="paused"
         :has-started="hasStarted"
         :autostart="settings.autostart"
@@ -198,6 +223,8 @@ function reset(): void {
         @update:particle-count="updateParticleCount"
         @update:tail="updateTail"
         @update:auto-rotate="updateAutoRotate"
+        @update:palette="updatePalette"
+        @update:single-color="updateSingleColor"
         @save-parameters="saveParameterFile"
         @load-parameters="applyParameters"
         @restore-parameters="restoreParameters"

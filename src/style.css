@@ -111,6 +111,44 @@ select {
     font-size: 13.5px;
 }
 
+.palette-label,
+.single-color-control label {
+    color: #8b93a3;
+    font-size: 12.5px;
+}
+
+.palette-preview {
+    display: flex;
+    height: 8px;
+    margin-top: 6px;
+    overflow: hidden;
+    border: 1px solid #2a3245;
+    border-radius: 4px;
+}
+
+.palette-preview span {
+    flex: 1;
+    min-width: 0;
+}
+
+.single-color-control {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.single-color-control input {
+    width: 42px;
+    height: 28px;
+    padding: 2px;
+    border: 1px solid #2a3245;
+    border-radius: 6px;
+    background: #141926;
+    cursor: pointer;
+}
+
 .chk {
     display: flex;
     align-items: center;

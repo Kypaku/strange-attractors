@@ -8,6 +8,8 @@ import type {
 } from './attractors';
 import { copyState, isStateValid, rk4 } from './math';
 import type { Vector3Tuple } from './math';
+import { paletteColor } from './palettes';
+import type { PaletteKey } from './palettes';
 import { DEFAULT_PARTICLE_COUNT, DEFAULT_TAIL } from './parameters';
 
 const INITIAL_PARTICLE_CAPACITY = 20;
@@ -37,12 +39,16 @@ interface SimulationState {
     count: number;
     tail: number;
     paused: boolean;
+    palette: PaletteKey;
+    singleColor: string;
 }
 
 interface HeadBuffers {
     position: Float32Array;
     attribute: THREE.BufferAttribute;
     geometry: THREE.BufferGeometry;
+    color: Float32Array;
+    colorAttribute: THREE.BufferAttribute;
 }
 
 export interface SimulationOptions {
@@ -53,6 +59,8 @@ export interface SimulationOptions {
     tail: number;
     paused: boolean;
     autoRotate: boolean;
+    palette: PaletteKey;
+    singleColor: string;
     frameRateLimit: number;
     onFps: (fps: string) => void;
 }
@@ -71,6 +79,8 @@ export class AttractorSimulation {
     private headPosition: Float32Array;
     private headPositionAttribute: THREE.BufferAttribute;
     private headGeometry: THREE.BufferGeometry;
+    private headColor: Float32Array;
+    private headColorAttribute: THREE.BufferAttribute;
     private readonly resizeObserver: ResizeObserver;
     private readonly state: SimulationState;
     private readonly onFps: (fps: string) => void;
@@ -93,6 +103,7 @@ export class AttractorSimulation {
     private viewportHeight = -1;
     private particleCapacity = INITIAL_PARTICLE_CAPACITY;
     private tailCapacity = INITIAL_TAIL_CAPACITY;
+    private tailGradient: Float32Array;
 
     constructor(host: HTMLElement, options: SimulationOptions) {
         this.host = host;
@@ -114,7 +125,11 @@ export class AttractorSimulation {
             count: options.count,
             tail: options.tail,
             paused: options.paused,
+            palette: options.palette,
+            singleColor: options.singleColor,
         };
+        this.tailGradient = new Float32Array(this.tailCapacity);
+        this.updateTailGradient();
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -154,6 +169,7 @@ export class AttractorSimulation {
             this.tailCapacity = INITIAL_TAIL_CAPACITY;
             this.state.count = DEFAULT_PARTICLE_COUNT;
             this.state.tail = DEFAULT_TAIL;
+            this.updateTailGradient();
             head = this.createInitialBuffers();
         }
 
@@ -161,6 +177,8 @@ export class AttractorSimulation {
         this.headPosition = head.position;
         this.headPositionAttribute = head.attribute;
         this.headGeometry = head.geometry;
+        this.headColor = head.color;
+        this.headColorAttribute = head.colorAttribute;
         this.headGeometry.setDrawRange(0, this.state.count);
 
         this.headMaterial = new THREE.PointsMaterial({
@@ -201,6 +219,12 @@ export class AttractorSimulation {
         this.state.dt = value;
     }
 
+    setPalette(palette: PaletteKey, singleColor: string): void {
+        this.state.palette = palette;
+        this.state.singleColor = singleColor;
+        this.updateColors();
+    }
+
     setParticleCount(value: number): boolean {
         const previous = this.state.count;
         const needsColors = value > this.particleCapacity;
@@ -235,6 +259,7 @@ export class AttractorSimulation {
             return false;
         }
         this.state.tail = value;
+        this.updateTailGradient();
         for (let index = 0; index < this.particles.length; index++) {
             const particle = this.particles[index];
             if (particle.count > value) {
@@ -262,6 +287,8 @@ export class AttractorSimulation {
         count: number;
         tail: number;
         autoRotate: boolean;
+        palette: PaletteKey;
+        singleColor: string;
     }): boolean {
         if (!this.growBuffers(options.count, options.tail)) {
             return false;
@@ -271,12 +298,15 @@ export class AttractorSimulation {
         this.state.dt = options.dt;
         this.state.count = options.count;
         this.state.tail = options.tail;
+        this.state.palette = options.palette;
+        this.state.singleColor = options.singleColor;
         this.autoRotate = options.autoRotate;
         this.simulationElapsed = 0;
         this.stepAccumulator = 0;
         this.frameAccumulator = 0;
         this.controlElapsed = 0;
         this.previousFrameTime = -1;
+        this.updateTailGradient();
         this.updateColors();
         this.rebuild(true);
         return true;
@@ -350,10 +380,15 @@ export class AttractorSimulation {
         geometry.setDrawRange(0, 0);
         const line = new THREE.Line(geometry, this.lineMaterial);
         line.frustumCulled = false;
-        const color = new THREE.Color().setHSL(
-            (index * 0.6180339887) % 1,
-            0.85,
-            0.62,
+        const palette = paletteColor(
+            this.state.palette,
+            index,
+            this.state.singleColor,
+        );
+        const color = new THREE.Color().setRGB(
+            palette.r,
+            palette.g,
+            palette.b,
             THREE.SRGBColorSpace,
         );
         const particle: Particle = {
@@ -390,8 +425,15 @@ export class AttractorSimulation {
         const attribute = new THREE.BufferAttribute(position, 3);
         attribute.setUsage(THREE.DynamicDrawUsage);
         geometry.setAttribute('position', attribute);
-        geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
-        return { position, attribute, geometry };
+        const colorAttribute = new THREE.BufferAttribute(color, 3);
+        geometry.setAttribute('color', colorAttribute);
+        return {
+            position,
+            attribute,
+            geometry,
+            color,
+            colorAttribute,
+        };
     }
 
     private createInitialBuffers(): HeadBuffers {
@@ -451,6 +493,8 @@ export class AttractorSimulation {
         this.headPosition = nextHead.position;
         this.headPositionAttribute = nextHead.attribute;
         this.headGeometry = nextHead.geometry;
+        this.headColor = nextHead.color;
+        this.headColorAttribute = nextHead.colorAttribute;
         this.headPoints.geometry = nextHead.geometry;
         this.particleCapacity = nextParticleCapacity;
         this.tailCapacity = nextTailCapacity;
@@ -641,15 +685,40 @@ export class AttractorSimulation {
         for (let index = 0; index < this.particles.length; index++) {
             const particle = this.particles[index];
             const color = particle.color;
+            const palette = paletteColor(
+                this.state.palette,
+                index,
+                this.state.singleColor,
+            );
+            color.setRGB(
+                palette.r,
+                palette.g,
+                palette.b,
+                THREE.SRGBColorSpace,
+            );
             const values = particle.geometry.getAttribute('color');
             const array = values.array as Float32Array;
             for (let point = 0; point < tail; point++) {
-                const gradient = Math.pow(point / Math.max(1, tail - 1), 1.7);
+                const gradient = this.tailGradient[point];
                 array[point * 3] = color.r * gradient;
                 array[point * 3 + 1] = color.g * gradient;
                 array[point * 3 + 2] = color.b * gradient;
             }
             values.needsUpdate = true;
+            this.headColor[index * 3] = color.r;
+            this.headColor[index * 3 + 1] = color.g;
+            this.headColor[index * 3 + 2] = color.b;
+        }
+        this.headColorAttribute.needsUpdate = true;
+    }
+
+    private updateTailGradient(): void {
+        if (this.tailGradient.length < this.tailCapacity) {
+            this.tailGradient = new Float32Array(this.tailCapacity);
+        }
+        const denominator = Math.max(1, this.state.tail - 1);
+        for (let point = 0; point < this.state.tail; point++) {
+            this.tailGradient[point] = Math.pow(point / denominator, 1.7);
         }
     }
 
