@@ -4,8 +4,10 @@ import { ATTRACTOR_KEYS, ATTRACTORS } from '../attractors';
 import type { AttractorKey } from '../attractors';
 import { t } from '../i18n';
 import type { LanguagePreference } from '../i18n';
-import { PALETTES, PALETTE_KEYS, paletteColor } from '../palettes';
-import type { PaletteKey } from '../palettes';
+import type {
+    CustomPalette,
+    PaletteSelection,
+} from '../palettes';
 import {
     DEFAULT_DT,
     DEFAULT_PARTICLE_COUNT,
@@ -17,6 +19,7 @@ import {
 } from '../parameters';
 import type { TrajectoryMode, ViewerParameters } from '../parameters';
 import SettingsDialog from './SettingsDialog.vue';
+import PaletteSelect from './PaletteSelect.vue';
 import SliderControl from './SliderControl.vue';
 import TrajectoryControl from './TrajectoryControl.vue';
 
@@ -27,7 +30,8 @@ const props = defineProps<{
     particleCount: number;
     tail: number;
     autoRotate: boolean;
-    palette: PaletteKey;
+    palette: PaletteSelection;
+    customPalettes: readonly CustomPalette[];
     singleColor: string;
     trajectory: TrajectoryMode;
     paused: boolean;
@@ -44,7 +48,11 @@ const emit = defineEmits<{
     'update:particleCount': [value: number];
     'update:tail': [value: number];
     'update:autoRotate': [value: boolean];
-    'update:palette': [value: PaletteKey];
+    'update:palette': [value: PaletteSelection];
+    previewPalette: [value: CustomPalette];
+    restorePalette: [];
+    saveCustomPalette: [value: CustomPalette];
+    deleteCustomPalette: [id: string];
     'update:singleColor': [value: string];
     'update:trajectory': [value: TrajectoryMode];
     saveParameters: [];
@@ -66,28 +74,6 @@ function inputAttractor(event: Event): AttractorKey {
     return (event.target as HTMLSelectElement).value as AttractorKey;
 }
 
-function inputPalette(event: Event): PaletteKey {
-    return (event.target as HTMLSelectElement).value as PaletteKey;
-}
-
-function inputSingleColor(event: Event): string {
-    return (event.target as HTMLInputElement).value;
-}
-
-const previewColors = computed(() => {
-    const count = Math.min(props.particleCount, 64);
-    return Array.from({ length: count }, (_, index) => {
-        const particleIndex = count === props.particleCount
-            ? index
-            : Math.floor(index * props.particleCount / count);
-        const color = paletteColor(
-            props.palette,
-            particleIndex,
-            props.singleColor,
-        );
-        return `rgb(${Math.round(color.r * 255)} ${Math.round(color.g * 255)} ${Math.round(color.b * 255)})`;
-    });
-});
 </script>
 
 <template>
@@ -126,32 +112,18 @@ const previewColors = computed(() => {
         </div>
 
         <div class="sec">{{ t('Simulation') }}</div>
-        <label class="palette-label" for="palette">{{ t('Palette') }}</label>
-        <select id="palette" :value="palette" @change="emit('update:palette', inputPalette($event))">
-            <option v-for="key in PALETTE_KEYS" :key="key" :value="key">
-                {{ t(PALETTES[key].name) }}
-            </option>
-        </select>
-        <div
-            class="palette-preview"
-            role="img"
-            :aria-label="t('Particle colour preview')"
-        >
-            <span
-                v-for="(color, index) in previewColors"
-                :key="index"
-                :style="{ backgroundColor: color }"
-            ></span>
-        </div>
-        <div v-if="palette === 'single'" class="single-color-control">
-            <label for="single-color">{{ t('Single colour') }}</label>
-            <input
-                id="single-color"
-                type="color"
-                :value="singleColor"
-                @input="emit('update:singleColor', inputSingleColor($event))"
-            >
-        </div>
+        <PaletteSelect
+            :palette="palette"
+            :custom-palettes="customPalettes"
+            :particle-count="particleCount"
+            :single-color="singleColor"
+            @update:palette="emit('update:palette', $event)"
+            @update:single-color="emit('update:singleColor', $event)"
+            @preview="emit('previewPalette', $event)"
+            @restore="emit('restorePalette')"
+            @save="emit('saveCustomPalette', $event)"
+            @delete="emit('deleteCustomPalette', $event)"
+        />
 
         <TrajectoryControl
             :model-value="trajectory"

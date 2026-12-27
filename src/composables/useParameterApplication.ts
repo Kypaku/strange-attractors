@@ -1,0 +1,83 @@
+import type { Ref } from 'vue';
+import type { AttractorKey, AttractorParameters } from '../attractors';
+import { findCustomPalette } from '../palettes/customPalettes';
+import type { CustomPalette, PaletteSelection } from '../palettes';
+import type {
+    AttractorParameterValues,
+    TrajectoryMode,
+    ViewerParameters,
+} from '../parameters';
+import type { AttractorSimulation } from '../simulation';
+import type { PaletteUpdate } from './useViewerPalettes';
+
+interface ParameterRefs {
+    attractor: Ref<AttractorKey>;
+    parameters: Ref<AttractorParameterValues>;
+    dt: Ref<number>;
+    particleCount: Ref<number>;
+    tail: Ref<number>;
+    autoRotate: Ref<boolean>;
+    singleColor: Ref<string>;
+    trajectory: Ref<TrajectoryMode>;
+}
+
+interface ApplicationOptions {
+    refs: ParameterRefs;
+    simulation: () => AttractorSimulation | null;
+    resolveImport: (
+        selection: PaletteSelection,
+        imported?: CustomPalette,
+    ) => PaletteUpdate;
+    commitImport: (value: PaletteUpdate) => void;
+    persist: () => void;
+}
+
+export function useParameterApplication(
+    options: ApplicationOptions,
+) {
+    return (
+        value: ViewerParameters,
+        onResult?: (success: boolean) => void,
+    ): void => {
+        const paletteUpdate = options.resolveImport(
+            value.palette,
+            value.customPalette,
+        );
+        const customPalette = findCustomPalette(
+            paletteUpdate.palettes,
+            paletteUpdate.selection,
+        );
+        const applied = !options.simulation()
+            || options.simulation()?.applyParameters({
+                attractor: value.attractor,
+                parameters: value.attractorParameters[value.attractor],
+                dt: value.dt,
+                count: value.particleCount,
+                tail: value.tail,
+                autoRotate: value.autoRotate,
+                palette: paletteUpdate.selection,
+                singleColor: value.singleColor,
+                customPalette,
+                trajectory: value.trajectory,
+            });
+        if (!applied) {
+            onResult?.(false);
+            return;
+        }
+        options.refs.attractor.value = value.attractor;
+        for (const key of Object.keys(value.attractorParameters)) {
+            options.refs.parameters.value[key as AttractorKey] = {
+                ...value.attractorParameters[key as AttractorKey],
+            } as AttractorParameters;
+        }
+        options.refs.dt.value = value.dt;
+        options.refs.particleCount.value = value.particleCount;
+        options.refs.tail.value = value.tail;
+        options.refs.autoRotate.value = value.autoRotate;
+        options.commitImport(paletteUpdate);
+        options.refs.singleColor.value = value.singleColor;
+        options.refs.trajectory.value = value.trajectory;
+        options.persist();
+        onResult?.(true);
+    };
+}

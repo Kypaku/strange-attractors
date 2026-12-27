@@ -3,7 +3,7 @@ import type { AttractorParameters, Derivative } from './attractors';
 import { copyState, isStateValid, rk4 } from './math';
 import type { Vector3Tuple } from './math';
 import { paletteColor } from './palettes';
-import type { PaletteKey } from './palettes';
+import type { CustomPalette, PaletteSelection } from './palettes';
 import type { TrajectoryMode } from './parameters';
 import {
     createTrajectoryObjects,
@@ -36,8 +36,9 @@ interface HeadBuffers {
 interface ParticleBufferOptions {
     count: number;
     tail: number;
-    palette: PaletteKey;
+    palette: PaletteSelection;
     singleColor: string;
+    customPalette?: CustomPalette;
     trajectory: TrajectoryMode;
 }
 
@@ -56,8 +57,9 @@ export class ParticleBuffers {
     private tailCapacity: number;
     private count: number;
     private tail: number;
-    private palette: PaletteKey;
+    private palette: PaletteSelection;
     private singleColor: string;
+    private customPalette?: CustomPalette;
     private trajectory: TrajectoryMode;
     private tailGradient: Float32Array;
 
@@ -75,6 +77,7 @@ export class ParticleBuffers {
         this.tail = options.tail;
         this.palette = options.palette;
         this.singleColor = options.singleColor;
+        this.customPalette = options.customPalette;
         this.trajectory = options.trajectory;
         this.particleCapacity = Math.max(
             INITIAL_PARTICLE_CAPACITY,
@@ -102,12 +105,14 @@ export class ParticleBuffers {
     }
 
     setAppearance(
-        palette: PaletteKey,
+        palette: PaletteSelection,
         singleColor: string,
         trajectory: TrajectoryMode,
+        customPalette?: CustomPalette,
     ): void {
         this.palette = palette;
         this.singleColor = singleColor;
+        this.customPalette = customPalette;
         this.trajectory = trajectory;
         this.updateColors();
         for (let index = 0; index < this.particles.length; index++) {
@@ -130,15 +135,19 @@ export class ParticleBuffers {
         }
     }
 
-    setPalette(palette: PaletteKey, singleColor: string): void {
+    setPalette(
+        palette: PaletteSelection,
+        singleColor: string,
+        customPalette?: CustomPalette,
+    ): void {
         this.palette = palette;
         this.singleColor = singleColor;
+        this.customPalette = customPalette;
         this.updateColors();
     }
 
     setParticleCount(value: number): boolean {
         const previous = this.count;
-        const changed = value > this.particleCapacity;
         if (!this.growBuffers(value, this.tail)) {
             return false;
         }
@@ -159,9 +168,7 @@ export class ParticleBuffers {
             this.seed(particle);
             this.copyHeadState(index, particle);
         }
-        if (changed) {
-            this.updateColors();
-        }
+        this.updateColors();
         this.headPositionAttribute.needsUpdate = true;
         this.headGeometry.setDrawRange(0, value);
         return true;
@@ -198,6 +205,7 @@ export class ParticleBuffers {
         this.tail = options.tail;
         this.palette = options.palette;
         this.singleColor = options.singleColor;
+        this.customPalette = options.customPalette;
         this.trajectory = options.trajectory;
         this.updateTailGradient();
         this.updateColors();
@@ -303,7 +311,9 @@ export class ParticleBuffers {
         const palette = paletteColor(
             this.palette,
             index,
+            this.count,
             this.singleColor,
+            this.customPalette,
         );
         const color = new THREE.Color().setRGB(
             palette.r,
@@ -435,7 +445,9 @@ export class ParticleBuffers {
             const palette = paletteColor(
                 this.palette,
                 index,
+                this.count,
                 this.singleColor,
+                this.customPalette,
             );
             color.setRGB(
                 palette.r,

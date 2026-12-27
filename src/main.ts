@@ -3,6 +3,7 @@ import { watchEffect } from 'vue';
 import App from './App.vue';
 import { locale, t } from './i18n';
 import './style.css';
+import './palettes/editor.css';
 
 watchEffect(() => {
     document.documentElement.lang = locale.value;

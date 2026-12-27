@@ -6,7 +6,7 @@ import type {
 } from './attractors';
 import { copyState, isStateValid, rk4 } from './math';
 import type { Vector3Tuple } from './math';
-import type { PaletteKey } from './palettes';
+import type { CustomPalette, PaletteSelection } from './palettes';
 import { DEFAULT_PARTICLE_COUNT, DEFAULT_TAIL } from './parameters';
 import type { TrajectoryMode } from './parameters';
 import { SimulationCamera } from './simulationCamera';
@@ -22,8 +22,9 @@ interface SimulationState {
     count: number;
     tail: number;
     paused: boolean;
-    palette: PaletteKey;
+    palette: PaletteSelection;
     singleColor: string;
+    customPalette?: CustomPalette;
     trajectory: TrajectoryMode;
 }
 
@@ -35,8 +36,9 @@ export interface SimulationOptions {
     tail: number;
     paused: boolean;
     autoRotate: boolean;
-    palette: PaletteKey;
+    palette: PaletteSelection;
     singleColor: string;
+    customPalette?: CustomPalette;
     trajectory: TrajectoryMode;
     frameRateLimit: number;
     onFps: (fps: string) => void;
@@ -66,6 +68,7 @@ export class AttractorSimulation {
             paused: options.paused,
             palette: options.palette,
             singleColor: options.singleColor,
+            customPalette: options.customPalette,
             trajectory: options.trajectory,
         };
 
@@ -105,6 +108,7 @@ export class AttractorSimulation {
         this.particles.setPalette(
             this.state.palette,
             this.state.singleColor,
+            this.state.customPalette,
         );
         this.layout = new SimulationLayout(
             host,
@@ -135,10 +139,15 @@ export class AttractorSimulation {
         this.state.dt = value;
     }
 
-    setPalette(palette: PaletteKey, singleColor: string): void {
+    setPalette(
+        palette: PaletteSelection,
+        singleColor: string,
+        customPalette?: CustomPalette,
+    ): void {
         this.state.palette = palette;
         this.state.singleColor = singleColor;
-        this.particles.setPalette(palette, singleColor);
+        this.state.customPalette = customPalette;
+        this.particles.setPalette(palette, singleColor, customPalette);
     }
 
     setTrajectory(value: TrajectoryMode): void {
@@ -173,8 +182,9 @@ export class AttractorSimulation {
         count: number;
         tail: number;
         autoRotate: boolean;
-        palette: PaletteKey;
+        palette: PaletteSelection;
         singleColor: string;
+        customPalette?: CustomPalette;
         trajectory: TrajectoryMode;
     }): boolean {
         if (!this.particles.applyCapacity(options.count, options.tail)) {
@@ -187,6 +197,7 @@ export class AttractorSimulation {
         this.state.tail = options.tail;
         this.state.palette = options.palette;
         this.state.singleColor = options.singleColor;
+        this.state.customPalette = options.customPalette;
         this.state.trajectory = options.trajectory;
         this.camera.setAutoRotate(options.autoRotate);
         this.timing.reset();
@@ -195,6 +206,7 @@ export class AttractorSimulation {
             tail: options.tail,
             palette: options.palette,
             singleColor: options.singleColor,
+            customPalette: options.customPalette,
             trajectory: options.trajectory,
         });
         this.rebuild(true);
@@ -252,6 +264,7 @@ export class AttractorSimulation {
                 tail: this.state.tail,
                 palette: this.state.palette,
                 singleColor: this.state.singleColor,
+                customPalette: this.state.customPalette,
                 trajectory: this.state.trajectory,
             },
         );
