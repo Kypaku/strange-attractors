@@ -185,6 +185,16 @@ button:hover {
     cursor: pointer;
 }
 
+.settings-language {
+    padding: 16px 16px 0;
+}
+
+.settings-language label {
+    display: block;
+    color: #e6ebf5;
+    font-weight: 600;
+}
+
 .settings-option__control {
     display: flex;
     align-items: center;

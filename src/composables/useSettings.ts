@@ -1,12 +1,16 @@
 import { reactive, readonly } from 'vue';
+import { setLanguagePreference } from '../i18n';
+import type { LanguagePreference } from '../i18n';
 
 const STORAGE_KEY = 'strange-attractors:settings';
 const DEFAULT_SETTINGS = {
     autostart: true,
+    language: 'auto' as const,
 };
 
 interface Settings {
     autostart: boolean;
+    language: LanguagePreference;
 }
 
 function loadSettings(): Settings {
@@ -21,12 +25,16 @@ function loadSettings(): Settings {
             return { ...DEFAULT_SETTINGS };
         }
 
-        const { autostart } = value as Record<string, unknown>;
+        const { autostart, language } = value as Record<string, unknown>;
         return {
             autostart:
                 typeof autostart === 'boolean'
                     ? autostart
                     : DEFAULT_SETTINGS.autostart,
+            language:
+                language === 'en' || language === 'ru' || language === 'auto'
+                    ? language
+                    : DEFAULT_SETTINGS.language,
         };
     } catch {
         return { ...DEFAULT_SETTINGS };
@@ -36,20 +44,33 @@ function loadSettings(): Settings {
 export function useSettings(): {
     settings: Readonly<Settings>;
     setAutostart: (value: boolean) => void;
+    setLanguage: (value: LanguagePreference) => void;
 } {
     const settings = reactive<Settings>(loadSettings());
+    setLanguagePreference(settings.language);
 
-    function setAutostart(value: boolean): void {
-        settings.autostart = value;
+    function persist(): void {
         try {
             window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
         } catch {
-            // Settings remain active for this session if storage is unavailable.
+            // Настройки остаются активными до закрытия страницы при недоступном хранилище.
         }
+    }
+
+    function setAutostart(value: boolean): void {
+        settings.autostart = value;
+        persist();
+    }
+
+    function setLanguage(value: LanguagePreference): void {
+        settings.language = value;
+        setLanguagePreference(value);
+        persist();
     }
 
     return {
         settings: readonly(settings),
         setAutostart,
+        setLanguage,
     };
 }

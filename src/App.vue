@@ -7,7 +7,7 @@ import { useSettings } from './composables/useSettings';
 import { t } from './i18n';
 import { AttractorSimulation } from './simulation';
 
-const { settings, setAutostart } = useSettings();
+const { settings, setAutostart, setLanguage } = useSettings();
 const sceneHost = ref<HTMLElement | null>(null);
 const attractor = ref<AttractorKey>('lorenz');
 const parameters = shallowReactive<Record<string, number>>({
@@ -103,6 +103,7 @@ function reset(): void {
         :paused="paused"
         :has-started="hasStarted"
         :autostart="settings.autostart"
+        :language="settings.language"
         @update:attractor="updateAttractor"
         @update:parameter="updateParameter"
         @update:dt="updateDt"
@@ -110,6 +111,7 @@ function reset(): void {
         @update:tail="updateTail"
         @update:auto-rotate="updateAutoRotate"
         @update:autostart="setAutostart"
+        @update:language="setLanguage"
         @toggle-pause="togglePause"
         @reset="reset"
     />

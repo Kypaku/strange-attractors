@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
 import { t } from '../i18n';
+import type { LanguagePreference } from '../i18n';
 
 defineProps<{
     autostart: boolean;
+    language: LanguagePreference;
 }>();
 
 const emit = defineEmits<{
     'update:autostart': [value: boolean];
+    'update:language': [value: LanguagePreference];
 }>();
 
 const settingsButton = ref<HTMLButtonElement | null>(null);
@@ -57,6 +60,13 @@ function onClick(event: MouseEvent): void {
 function updateAutostart(event: Event): void {
     emit('update:autostart', (event.target as HTMLInputElement).checked);
 }
+
+function updateLanguage(event: Event): void {
+    emit(
+        'update:language',
+        (event.target as HTMLSelectElement).value as LanguagePreference,
+    );
+}
 </script>
 
 <template>
@@ -88,6 +98,15 @@ function updateAutostart(event: Event): void {
             >
                 ×
             </button>
+        </div>
+
+        <div class="settings-language">
+            <label for="language">{{ t('Language') }}</label>
+            <select id="language" :value="language" @change="updateLanguage">
+                <option value="auto">{{ t('Auto (browser language)') }}</option>
+                <option value="en">English</option>
+                <option value="ru">Русский</option>
+            </select>
         </div>
 
         <label class="settings-option">

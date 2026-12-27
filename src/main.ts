@@ -1,9 +1,12 @@
 import { createApp } from 'vue';
+import { watchEffect } from 'vue';
 import App from './App.vue';
 import { locale, t } from './i18n';
 import './style.css';
 
-document.documentElement.lang = locale;
-document.title = t('Strange Attractors');
+watchEffect(() => {
+    document.documentElement.lang = locale.value;
+    document.title = t('Strange Attractors');
+});
 
 createApp(App).mount('#app');

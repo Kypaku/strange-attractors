@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { ATTRACTOR_KEYS, ATTRACTORS } from '../attractors';
 import type { AttractorKey } from '../attractors';
 import { t } from '../i18n';
+import type { LanguagePreference } from '../i18n';
 import SettingsDialog from './SettingsDialog.vue';
 
 const props = defineProps<{
@@ -14,6 +15,7 @@ const props = defineProps<{
     paused: boolean;
     hasStarted: boolean;
     autostart: boolean;
+    language: LanguagePreference;
 }>();
 
 const emit = defineEmits<{
@@ -24,6 +26,7 @@ const emit = defineEmits<{
     'update:tail': [value: number];
     'update:autoRotate': [value: boolean];
     'update:autostart': [value: boolean];
+    'update:language': [value: LanguagePreference];
     togglePause: [];
     reset: [];
 }>();
@@ -149,7 +152,9 @@ function inputAttractor(event: Event): AttractorKey {
 
         <SettingsDialog
             :autostart="autostart"
+            :language="language"
             @update:autostart="emit('update:autostart', $event)"
+            @update:language="emit('update:language', $event)"
         />
 
         <div id="eq">

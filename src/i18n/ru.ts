@@ -15,6 +15,8 @@ const ru: Record<string, string> = {
     'Reset': 'Сброс',
     'Settings': 'Настройки',
     'Close settings': 'Закрыть настройки',
+    'Language': 'Язык',
+    'Auto (browser language)': 'Авто (язык браузера)',
     'Autostart': 'Автостарт',
     'Starts the simulation automatically the next time the page opens.':
         'Запускает симуляцию автоматически при следующем открытии страницы.',
