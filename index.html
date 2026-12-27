@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Странные аттракторы</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070a;color:#d7dce5;font:14px/1.45 "Segoe UI",system-ui,sans-serif}
+  canvas{display:block}
+  #panel{position:fixed;top:0;left:0;bottom:0;width:300px;padding:16px 16px 24px;background:linear-gradient(180deg,#10141d,#0a0d13);border-right:1px solid #222a3a;overflow-y:auto;z-index:5}
+  h1{font-size:17px;margin:0;letter-spacing:.3px}
+  .sub{color:#7f8899;font-size:12px;margin:2px 0 12px}
+  .sec{margin:14px 0 4px;color:#9aa5b8;font-size:11px;text-transform:uppercase;letter-spacing:1px;border-top:1px solid #222a3a;padding-top:12px}
+  .lv{display:flex;justify-content:space-between;align-items:baseline;margin-top:9px}
+  .lv span{color:#8b93a3;font-size:12.5px}
+  .lv b{font-weight:600;font-size:12.5px;font-variant-numeric:tabular-nums}
+  input[type=range]{width:100%;accent-color:#5b8cff;margin:3px 0 0}
+  select{width:100%;padding:6px 8px;margin-top:5px;background:#141926;color:#d7dce5;border:1px solid #2a3245;border-radius:8px;font-size:13.5px}
+  .chk{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;cursor:pointer}
+  .chk input{accent-color:#5b8cff;width:16px;height:16px}
+  .btns{display:flex;gap:8px;margin-top:14px}
+  button{flex:1;padding:8px 0;font-size:13.5px;border:1px solid #2c3652;border-radius:8px;background:#161d2e;color:#d7dce5;cursor:pointer}
+  button:hover{background:#1e2740;border-color:#3a466a}
+  #eq{margin-top:16px;padding:11px 13px;border:1px solid #222a3a;border-radius:10px;background:#0c1018;font-size:13.5px;line-height:1.7;color:#b9c2d4}
+  #eq .nm{color:#e6ebf5;font-weight:600;display:block;margin-bottom:2px}
+  #eq .ds{color:#7f8899;font-size:12px;margin-top:6px;display:block;line-height:1.5}
+  #fps{position:fixed;right:12px;bottom:10px;color:#586274;font-size:12px;font-variant-numeric:tabular-nums;z-index:5;user-select:none}
+  #hint{position:fixed;left:316px;bottom:10px;color:#586274;font-size:12px;z-index:5;user-select:none}
+  @media(max-width:700px){#panel{width:240px}#hint{display:none}}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<div id="panel">
+  <h1>Странные аттракторы</h1>
+  <div class="sub">интерактивная визуализация · метод Рунге–Кутты 4-го порядка</div>
+  <div class="sec">Система</div>
+  <select id="attractor"></select>
+  <div class="sec">Параметры</div>
+  <div id="params"></div>
+  <div class="sec">Симуляция</div>
+  <div class="lv"><span>Шаг интегрирования dt</span><b id="dtVal"></b></div>
+  <input type="range" id="dt" min="0.001" max="0.02" step="0.0005" value="0.005">
+  <div class="lv"><span>Частицы</span><b id="nVal"></b></div>
+  <input type="range" id="n" min="1" max="20" step="1" value="8">
+  <div class="lv"><span>Длина хвоста (точек)</span><b id="tailVal"></b></div>
+  <input type="range" id="tail" min="100" max="4000" step="50" value="1500">
+  <label class="chk"><input type="checkbox" id="autorot">Автоповорот</label>
+  <div class="btns"><button id="pause">Пауза</button><button id="reset">Сброс</button></div>
+  <div id="eq"></div>
+</div>
+<div id="hint">ЛКМ — вращение · колесо — масштаб · ПКМ — панорама · «Сброс» вписывает аттрактор в кадр</div>
+<div id="fps"></div>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const ATTRACTORS = {
+  lorenz: {
+    name: 'Лоренц', desc: 'Модель конвекции Рэлея (1963): «бабочка» с двумя крыльями.',
+    eq: 'ẋ = σ(y − x)<br>ẏ = x(ρ − z) − y<br>ż = xy − βz',
+    spec: [
+      { key: 'sigma', label: 'σ', min: 0, max: 30, step: 0.1, def: 10 },
+      { key: 'rho', label: 'ρ', min: 0, max: 60, step: 0.5, def: 28 },
+      { key: 'beta', label: 'β (8/3)', min: 0, max: 8, step: 0.001, def: 8 / 3 }
+    ],
+    f(x, y, z, p, k) { k[0] = p.sigma * (y - x); k[1] = x * (p.rho - z) - y; k[2] = x * y - p.beta * z; },
+    start: [0.1, 0, 0]
+  },
+  rossler: {
+    name: 'Рёсслер', desc: 'Лента, наворачиваемая на спираль; один нелинейный член.',
+    eq: 'ẋ = −y − z<br>ẏ = x + ay<br>ż = b + z(x − c)',
+    spec: [
+      { key: 'a', label: 'a', min: 0, max: 0.6, step: 0.005, def: 0.2 },
+      { key: 'b', label: 'b', min: 0, max: 0.6, step: 0.005, def: 0.2 },
+      { key: 'c', label: 'c', min: 0, max: 20, step: 0.1, def: 5.7 }
+    ],
+    f(x, y, z, p, k) { k[0] = -y - z; k[1] = x + p.a * y; k[2] = p.b + z * (x - p.c); },
+    start: [1, 1, 1]
+  },
+  aizawa: {
+    name: 'Айзава', desc: 'Торообразный аттрактор, «пронзаемый» осью z.',
+    eq: 'ẋ = (z − b)x − dy<br>ẏ = dx + (z − b)y<br>ż = c + az − z³/3 − (x² + y²)(1 + ez) + fzx³',
+    spec: [
+      { key: 'a', label: 'a', min: 0, max: 2, step: 0.01, def: 0.95 },
+      { key: 'b', label: 'b', min: 0, max: 2, step: 0.01, def: 0.7 },
+      { key: 'c', label: 'c', min: 0, max: 2, step: 0.01, def: 0.6 },
+      { key: 'd', label: 'd', min: 0, max: 6, step: 0.05, def: 3.5 },
+      { key: 'e', label: 'e', min: 0, max: 1, step: 0.01, def: 0.25 },
+      { key: 'f', label: 'f', min: 0, max: 1, step: 0.01, def: 0.1 }
+    ],
+    f(x, y, z, p, k) {
+      k[0] = (z - p.b) * x - p.d * y;
+      k[1] = p.d * x + (z - p.b) * y;
+      k[2] = p.c + p.a * z - z * z * z / 3 - (x * x + y * y) * (1 + p.e * z) + p.f * z * x * x * x;
+    },
+    start: [0.1, 0, 0]
+  },
+  thomas: {
+    name: 'Томас', desc: 'Циклически симметричный; медленное блуждание в решётке синусов.',
+    eq: 'ẋ = sin(y) − bx<br>ẏ = sin(z) − by<br>ż = sin(x) − bz',
+    spec: [{ key: 'b', label: 'b', min: 0.02, max: 0.35, step: 0.001, def: 0.208186 }],
+    f(x, y, z, p, k) { k[0] = Math.sin(y) - p.b * x; k[1] = Math.sin(z) - p.b * y; k[2] = Math.sin(x) - p.b * z; },
+    start: [1, 1, 1]
+  },
+  halvorsen: {
+    name: 'Халворсен', desc: 'Циклически симметричный; три изогнутых «крыла».',
+    eq: 'ẋ = −ax − 4y − 4z − y²<br>ẏ = −ay − 4z − 4x − z²<br>ż = −az − 4x − 4y − x²',
+    spec: [{ key: 'a', label: 'a', min: 0.1, max: 3, step: 0.01, def: 1.89 }],
+    f(x, y, z, p, k) {
+      k[0] = -p.a * x - 4 * y - 4 * z - y * y;
+      k[1] = -p.a * y - 4 * z - 4 * x - z * z;
+      k[2] = -p.a * z - 4 * x - 4 * y - x * x;
+    },
+    start: [-1, 0, 0]
+  }
+};
+for (const d of Object.values(ATTRACTORS)) { d.p = {}; for (const s of d.spec) d.p[s.key] = s.def; }
+
+const state = { key: 'lorenz', dt: 0.005, n: 8, tail: 1500, paused: false };
+const MAXP = 20, MAXTAIL = 4000, SUB = 3, SEP = 0.004;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.setClearColor(0x05070a, 1);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 5000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.dampingFactor = 0.08; controls.autoRotateSpeed = 1.5;
+
+// Линии-хвосты: геометрия выделяется один раз, дальше только drawRange и запись в буфер
+const lineMat = new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+const particles = [];
+for (let i = 0; i < MAXP; i++) {
+  const pos = new Float32Array(MAXTAIL * 3), col = new Float32Array(MAXTAIL * 3);
+  const g = new THREE.BufferGeometry();
+  const pa = new THREE.BufferAttribute(pos, 3); pa.setUsage(THREE.DynamicDrawUsage);
+  const ca = new THREE.BufferAttribute(col, 3);
+  g.setAttribute('position', pa); g.setAttribute('color', ca); g.setDrawRange(0, 0);
+  const line = new THREE.Line(g, lineMat); line.frustumCulled = false; scene.add(line);
+  const c = new THREE.Color().setHSL((i * 0.6180339887) % 1, 0.85, 0.62, THREE.SRGBColorSpace);
+  particles.push({ geo: g, pos, pa, ca, color: c, line, start: [0, 0, 0], state: [0, 0, 0], count: 0 });
+}
+// Головки частиц
+const headPos = new Float32Array(MAXP * 3), headCol = new Float32Array(MAXP * 3);
+for (let i = 0; i < MAXP; i++) { const c = particles[i].color; headCol[i * 3] = c.r; headCol[i * 3 + 1] = c.g; headCol[i * 3 + 2] = c.b; }
+const headGeo = new THREE.BufferGeometry();
+const hpa = new THREE.BufferAttribute(headPos, 3); hpa.setUsage(THREE.DynamicDrawUsage);
+headGeo.setAttribute('position', hpa);
+headGeo.setAttribute('color', new THREE.BufferAttribute(headCol, 3));
+headGeo.setDrawRange(0, state.n);
+const heads = new THREE.Points(headGeo, new THREE.PointsMaterial({ vertexColors: true, size: 6, sizeAttenuation: false, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+heads.frustumCulled = false; scene.add(heads);
+
+// Рунге–Кутта 4-го порядка (без аллокаций в цикле)
+const k1 = [0, 0, 0], k2 = [0, 0, 0], k3 = [0, 0, 0], k4 = [0, 0, 0];
+function rk4(s, f, p, h) {
+  f(s[0], s[1], s[2], p, k1);
+  f(s[0] + 0.5 * h * k1[0], s[1] + 0.5 * h * k1[1], s[2] + 0.5 * h * k1[2], p, k2);
+  f(s[0] + 0.5 * h * k2[0], s[1] + 0.5 * h * k2[1], s[2] + 0.5 * h * k2[2], p, k3);
+  f(s[0] + h * k3[0], s[1] + h * k3[1], s[2] + h * k3[2], p, k4);
+  const g = h / 6;
+  s[0] += g * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+  s[1] += g * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+  s[2] += g * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+}
+function ok(s) { const m = Math.abs(s[0]) + Math.abs(s[1]) + Math.abs(s[2]); return Number.isFinite(m) && m < 1e6; }
+function seed(pt) { pt.state[0] = pt.start[0]; pt.state[1] = pt.start[1]; pt.state[2] = pt.start[2]; pt.count = 0; pt.geo.setDrawRange(0, 0); }
+
+// Автоподбор центра и масштаба: пробная траектория -> bounding box -> камера
+function fitView(s0, def, prm, h) {
+  const s = [s0[0], s0[1], s0[2]];
+  const n = Math.min(8000, Math.max(500, Math.round(30 / h)));
+  let ax = Infinity, ay = Infinity, az = Infinity, bx = -Infinity, by = -Infinity, bz = -Infinity;
+  for (let i = 0; i < n; i++) {
+    rk4(s, def.f, prm, h);
+    if (!ok(s)) { s[0] = s0[0]; s[1] = s0[1]; s[2] = s0[2]; continue; }
+    if (s[0] < ax) ax = s[0]; if (s[0] > bx) bx = s[0];
+    if (s[1] < ay) ay = s[1]; if (s[1] > by) by = s[1];
+    if (s[2] < az) az = s[2]; if (s[2] > bz) bz = s[2];
+  }
+  if (!Number.isFinite(ax)) { ax = ay = az = -1; bx = by = bz = 1; }
+  const r = 0.5 * Math.max(bx - ax, by - ay, bz - az);
+  const rad = (Number.isFinite(r) && r > 1e-6) ? r : 1;
+  const cx = (ax + bx) / 2, cy = (ay + by) / 2, cz = (az + bz) / 2;
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dist = rad * 1.25 / Math.min(tanV, tanV * camera.aspect);
+  const d = new THREE.Vector3(0.6, 0.35, 1).normalize();
+  controls.target.set(cx, cy, cz);
+  camera.position.set(cx + d.x * dist, cy + d.y * dist, cz + d.z * dist);
+  camera.near = Math.max(dist * 0.01, 0.01);
+  camera.far = dist * 100 + rad * 20;
+  camera.updateProjectionMatrix();
+  controls.update();
+}
+
+// Градиент вдоль хвоста: старые точки темнее, новые ярче
+function updateColors() {
+  const T = state.tail;
+  for (let i = 0; i < MAXP; i++) {
+    const pt = particles[i], c = pt.color, a = pt.ca.array;
+    for (let j = 0; j < T; j++) {
+      const g = Math.pow(j / Math.max(1, T - 1), 1.7);
+      a[j * 3] = c.r * g; a[j * 3 + 1] = c.g * g; a[j * 3 + 2] = c.b * g;
+    }
+    pt.ca.needsUpdate = true;
+  }
+}
+
+// Полная перестройка: выходим на аттрактор транзитом, частицы стартуют рядом
+function rebuild(fit) {
+  const def = ATTRACTORS[state.key], prm = def.p, h = state.dt;
+  const s = [def.start[0], def.start[1], def.start[2]];
+  const n0 = Math.min(12000, Math.max(400, Math.round(40 / h)));
+  for (let i = 0; i < n0; i++) {
+    rk4(s, def.f, prm, h);
+    if (!ok(s)) { s[0] = def.start[0]; s[1] = def.start[1]; s[2] = def.start[2]; }
+  }
+  if (fit) fitView(s, def, prm, h);
+  for (let i = 0; i < MAXP; i++) {
+    const pt = particles[i];
+    pt.start[0] = s[0] + 0.8 * i * SEP; pt.start[1] = s[1] + i * SEP; pt.start[2] = s[2] + 0.6 * i * SEP;
+    seed(pt);
+    pt.line.visible = i < state.n;
+  }
+  headGeo.setDrawRange(0, state.n);
+}
+
+// ——— интерфейс ———
+const $ = id => document.getElementById(id);
+const fmt = v => { const a = Math.abs(v); return a >= 100 ? v.toFixed(0) : a >= 10 ? v.toFixed(1) : a >= 1 ? v.toFixed(2) : a >= 0.01 ? v.toFixed(3) : v.toFixed(4); };
+const sel = $('attractor');
+for (const [key, d] of Object.entries(ATTRACTORS)) { const o = document.createElement('option'); o.value = key; o.textContent = d.name; sel.appendChild(o); }
+sel.value = state.key;
+sel.addEventListener('change', () => { state.key = sel.value; buildParams(); updateEq(); rebuild(true); });
+
+function buildParams() {
+  const def = ATTRACTORS[state.key], box = $('params');
+  box.innerHTML = '';
+  for (const sp of def.spec) {
+    const row = document.createElement('div'); row.className = 'lv';
+    row.innerHTML = '<span>' + sp.label + '</span><b></b>';
+    const b = row.querySelector('b');
+    const inp = document.createElement('input');
+    inp.type = 'range'; inp.min = sp.min; inp.max = sp.max; inp.step = sp.step; inp.value = def.p[sp.key];
+    const show = () => { b.textContent = fmt(+inp.value); };
+    inp.addEventListener('input', () => { def.p[sp.key] = +inp.value; show(); rebuild(false); });
+    box.appendChild(row); box.appendChild(inp); show();
+  }
+}
+function updateEq() { const d = ATTRACTORS[state.key]; $('eq').innerHTML = '<span class="nm">' + d.name + '</span>' + d.eq + '<span class="ds">' + d.desc + '</span>'; }
+
+const dtIn = $('dt'), nIn = $('n'), tailIn = $('tail');
+$('dtVal').textContent = fmt(state.dt); $('nVal').textContent = state.n; $('tailVal').textContent = state.tail;
+dtIn.addEventListener('input', () => { state.dt = +dtIn.value; $('dtVal').textContent = fmt(state.dt); });
+nIn.addEventListener('input', () => {
+  const v = +nIn.value, old = state.n; state.n = v; $('nVal').textContent = v;
+  for (let i = 0; i < MAXP; i++) particles[i].line.visible = i < v;
+  for (let i = old; i < v; i++) seed(particles[i]);
+  headGeo.setDrawRange(0, v);
+});
+tailIn.addEventListener('input', () => {
+  state.tail = +tailIn.value; $('tailVal').textContent = state.tail;
+  for (const pt of particles) {
+    if (pt.count > state.tail) {
+      pt.pos.copyWithin(0, (pt.count - state.tail) * 3, pt.count * 3);
+      pt.count = state.tail; pt.geo.setDrawRange(0, pt.count);
+    }
+  }
+  updateColors();
+});
+$('autorot').addEventListener('change', e => { controls.autoRotate = e.target.checked; });
+$('pause').addEventListener('click', () => { state.paused = !state.paused; $('pause').textContent = state.paused ? 'Продолжить' : 'Пауза'; });
+$('reset').addEventListener('click', () => { rebuild(true); state.paused = false; $('pause').textContent = 'Пауза'; });
+addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+buildParams(); updateEq(); updateColors(); rebuild(true);
+
+// ——— главный цикл ———
+const clock = new THREE.Clock(); let fpsAcc = 0, fpsCnt = 0; const fpsEl = $('fps');
+function animate() {
+  requestAnimationFrame(animate);
+  const t = clock.getDelta(); fpsAcc += t; fpsCnt++;
+  if (fpsAcc >= 0.5) { fpsEl.textContent = Math.round(fpsCnt / fpsAcc) + ' FPS'; fpsAcc = 0; fpsCnt = 0; }
+  if (!state.paused) {
+    const def = ATTRACTORS[state.key], prm = def.p, h = state.dt, tail = state.tail;
+    for (let i = 0; i < state.n; i++) {
+      const pt = particles[i];
+      let c = pt.count;
+      const d = c + SUB - tail;                       // сдвигаем буфер, если хвост заполнен
+      if (d > 0) { pt.pos.copyWithin(0, d * 3, c * 3); c -= d; }
+      for (let j = 0; j < SUB; j++) {
+        rk4(pt.state, def.f, prm, h);
+        if (!ok(pt.state)) { pt.state[0] = pt.start[0]; pt.state[1] = pt.start[1]; pt.state[2] = pt.start[2]; c = 0; }
+        const o = c * 3;
+        pt.pos[o] = pt.state[0]; pt.pos[o + 1] = pt.state[1]; pt.pos[o + 2] = pt.state[2]; c++;
+      }
+      pt.count = c; pt.geo.setDrawRange(0, c); pt.pa.needsUpdate = true;
+      headPos[i * 3] = pt.state[0]; headPos[i * 3 + 1] = pt.state[1]; headPos[i * 3 + 2] = pt.state[2];
+    }
+    if (state.n > 0) hpa.needsUpdate = true;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+}
+animate();
+</script>
+</body>
+</html>
