@@ -16,6 +16,7 @@ const dt = ref(0.005);
 const particleCount = ref(8);
 const tail = ref(1500);
 const paused = ref(!settings.autostart);
+const hasStarted = ref(settings.autostart);
 const fps = ref('');
 
 let simulation: AttractorSimulation | null = null;
@@ -78,12 +79,14 @@ function updateAutoRotate(value: boolean): void {
 }
 
 function togglePause(): void {
+    hasStarted.value = true;
     paused.value = !paused.value;
     simulation?.setPaused(paused.value);
 }
 
 function reset(): void {
     simulation?.reset();
+    hasStarted.value = true;
     paused.value = false;
 }
 </script>
@@ -97,6 +100,7 @@ function reset(): void {
         :particle-count="particleCount"
         :tail="tail"
         :paused="paused"
+        :has-started="hasStarted"
         :autostart="settings.autostart"
         @update:attractor="updateAttractor"
         @update:parameter="updateParameter"
