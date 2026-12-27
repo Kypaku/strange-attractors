@@ -21,6 +21,7 @@ export interface ViewerParameters {
     particleCount: number;
     tail: number;
     autoRotate: boolean;
+    coordinateGrid: boolean;
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
@@ -77,6 +78,7 @@ export function createDefaultParameters(): ViewerParameters {
         particleCount: DEFAULT_PARTICLE_COUNT,
         tail: DEFAULT_TAIL,
         autoRotate: false,
+        coordinateGrid: false,
         palette: DEFAULT_PALETTE,
         singleColor: DEFAULT_SINGLE_COLOR,
         trajectory: DEFAULT_TRAJECTORY,
@@ -129,6 +131,9 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
         autoRotate: typeof stored.autoRotate === 'boolean'
             ? stored.autoRotate
             : defaults.autoRotate,
+        coordinateGrid: typeof stored.coordinateGrid === 'boolean'
+            ? stored.coordinateGrid
+            : defaults.coordinateGrid,
         palette: isPaletteKey(stored.palette)
             ? stored.palette
             : defaults.palette,
@@ -168,6 +173,10 @@ function isValidParameters(value: unknown): value is ViewerParameters {
         || !isParticleCount(value.particleCount)
         || !isTailLength(value.tail)
         || typeof value.autoRotate !== 'boolean'
+        || (
+            'coordinateGrid' in value
+            && typeof value.coordinateGrid !== 'boolean'
+        )
         || ('palette' in value && !isPaletteKey(value.palette))
         || ('singleColor' in value && !isSingleColor(value.singleColor))
         || ('trajectory' in value && !isTrajectoryMode(value.trajectory))

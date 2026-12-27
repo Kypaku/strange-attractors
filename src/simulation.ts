@@ -9,6 +9,7 @@ import type { Vector3Tuple } from './math';
 import type { PaletteKey } from './palettes';
 import { DEFAULT_PARTICLE_COUNT, DEFAULT_TAIL } from './parameters';
 import type { TrajectoryMode } from './parameters';
+import { CoordinateGrid } from './coordinateGrid';
 import { SimulationCamera } from './simulationCamera';
 import { SimulationLayout } from './simulationLayout';
 import { ParticleBuffers } from './simulationParticles';
@@ -22,6 +23,7 @@ interface SimulationState {
     count: number;
     tail: number;
     paused: boolean;
+    coordinateGrid: boolean;
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
@@ -35,6 +37,7 @@ export interface SimulationOptions {
     tail: number;
     paused: boolean;
     autoRotate: boolean;
+    coordinateGrid: boolean;
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
@@ -52,6 +55,7 @@ export class AttractorSimulation {
     private readonly particles: ParticleBuffers;
     private readonly layout: SimulationLayout;
     private readonly timing: SimulationTiming;
+    private readonly coordinateGrid: CoordinateGrid;
     private readonly state: SimulationState;
     private frameId = 0;
     private disposed = false;
@@ -64,6 +68,7 @@ export class AttractorSimulation {
             count: options.count,
             tail: options.tail,
             paused: options.paused,
+            coordinateGrid: options.coordinateGrid,
             palette: options.palette,
             singleColor: options.singleColor,
             trajectory: options.trajectory,
@@ -74,6 +79,9 @@ export class AttractorSimulation {
         this.renderer.setClearColor(0x05070a, 1);
         this.camera = new SimulationCamera(this.renderer.domElement);
         this.camera.setAutoRotate(options.autoRotate);
+        this.coordinateGrid = new CoordinateGrid();
+        this.coordinateGrid.setVisible(options.coordinateGrid);
+        this.scene.add(this.coordinateGrid.group);
 
         // Линии-хвосты: геометрия выделяется один раз, дальше только drawRange и запись в буфер
         this.lineMaterial = new THREE.LineBasicMaterial({
@@ -166,6 +174,11 @@ export class AttractorSimulation {
         this.camera.setAutoRotate(value);
     }
 
+    setCoordinateGrid(value: boolean): void {
+        this.state.coordinateGrid = value;
+        this.coordinateGrid.setVisible(value);
+    }
+
     applyParameters(options: {
         attractor: AttractorKey;
         parameters: AttractorParameters;
@@ -173,6 +186,7 @@ export class AttractorSimulation {
         count: number;
         tail: number;
         autoRotate: boolean;
+        coordinateGrid: boolean;
         palette: PaletteKey;
         singleColor: string;
         trajectory: TrajectoryMode;
@@ -188,7 +202,9 @@ export class AttractorSimulation {
         this.state.palette = options.palette;
         this.state.singleColor = options.singleColor;
         this.state.trajectory = options.trajectory;
+        this.state.coordinateGrid = options.coordinateGrid;
         this.camera.setAutoRotate(options.autoRotate);
+        this.coordinateGrid.setVisible(options.coordinateGrid);
         this.timing.reset();
         this.particles.configure({
             count: options.count,
@@ -233,6 +249,7 @@ export class AttractorSimulation {
         window.cancelAnimationFrame(this.frameId);
         this.layout.dispose();
         this.camera.dispose();
+        this.coordinateGrid.dispose();
         this.particles.dispose();
         this.lineMaterial.dispose();
         this.trajectoryPointMaterial.dispose();
@@ -275,12 +292,29 @@ export class AttractorSimulation {
             }
         }
         if (fit) {
-            this.camera.fit(
+            const trajectoryBounds = this.camera.fit(
                 state,
                 definition,
                 this.state.parameters,
                 step,
             );
+            this.coordinateGrid.update(trajectoryBounds);
+            if (this.state.coordinateGrid) {
+                this.camera.fit(
+                    state,
+                    definition,
+                    this.state.parameters,
+                    step,
+                    this.coordinateGrid.expandedBounds,
+                );
+            }
+        } else {
+            this.coordinateGrid.update(this.camera.measure(
+                state,
+                definition,
+                this.state.parameters,
+                step,
+            ));
         }
         this.particles.rebuild(state);
     }
@@ -309,6 +343,11 @@ export class AttractorSimulation {
         }
 
         this.camera.update(this.timing.consumeControlElapsed());
+        this.coordinateGrid.updateOrientation(
+            this.camera.camera,
+            this.renderer.domElement.clientWidth,
+            this.renderer.domElement.clientHeight,
+        );
         this.renderer.render(this.scene, this.camera.camera);
         this.timing.markRendered();
     };

@@ -16,6 +16,7 @@ import {
     isTailLength,
 } from '../parameters';
 import type { TrajectoryMode, ViewerParameters } from '../parameters';
+import DisplayOptions from './DisplayOptions.vue';
 import SettingsDialog from './SettingsDialog.vue';
 import SliderControl from './SliderControl.vue';
 import TrajectoryControl from './TrajectoryControl.vue';
@@ -27,6 +28,7 @@ const props = defineProps<{
     particleCount: number;
     tail: number;
     autoRotate: boolean;
+    coordinateGrid: boolean;
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
@@ -44,6 +46,7 @@ const emit = defineEmits<{
     'update:particleCount': [value: number];
     'update:tail': [value: number];
     'update:autoRotate': [value: boolean];
+    'update:coordinateGrid': [value: boolean];
     'update:palette': [value: PaletteKey];
     'update:singleColor': [value: string];
     'update:trajectory': [value: TrajectoryMode];
@@ -196,15 +199,12 @@ const previewColors = computed(() => {
             @update:model-value="emit('update:tail', $event)"
         />
 
-        <label class="chk">
-            <input
-                id="autorot"
-                type="checkbox"
-                :checked="autoRotate"
-                @change="emit('update:autoRotate', ($event.target as HTMLInputElement).checked)"
-            >
-            {{ t('Auto-rotate') }}
-        </label>
+        <DisplayOptions
+            :auto-rotate="autoRotate"
+            :coordinate-grid="coordinateGrid"
+            @update:auto-rotate="emit('update:autoRotate', $event)"
+            @update:coordinate-grid="emit('update:coordinateGrid', $event)"
+        />
 
         <div class="btns">
             <button id="pause" @click="emit('togglePause')">

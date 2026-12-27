@@ -32,20 +32,47 @@ export class SimulationCamera {
         this.camera.updateProjectionMatrix();
     }
 
+    measure(
+        start: Vector3Tuple,
+        definition: AttractorDefinition,
+        parameters: AttractorParameters,
+        dt: number,
+    ): THREE.Box3 {
+        const sample: Vector3Tuple = [start[0], start[1], start[2]];
+        const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
+        const bounds = new THREE.Box3();
+        bounds.min.set(Infinity, Infinity, Infinity);
+        bounds.max.set(-Infinity, -Infinity, -Infinity);
+        for (let index = 0; index < sampleCount; index++) {
+            rk4(sample, definition.derivative, parameters, dt);
+            if (!isStateValid(sample)) {
+                copyState(sample, start);
+            }
+            bounds.expandByPoint(
+                new THREE.Vector3(sample[0], sample[1], sample[2]),
+            );
+        }
+        return bounds;
+    }
+
     // Автоподбор центра и масштаба: пробная траектория -> проекция -> камера
     fit(
         start: Vector3Tuple,
         definition: AttractorDefinition,
         parameters: AttractorParameters,
         dt: number,
-    ): void {
+        extraBounds?: THREE.Box3,
+    ): THREE.Box3 {
         this.clearControlMomentum();
         const sample: Vector3Tuple = [start[0], start[1], start[2]];
         const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
-        const points = new Float64Array(sampleCount * 3);
+        const points = new Float64Array((sampleCount + 8) * 3);
         const direction = new THREE.Vector3(0.6, 0.35, 1).normalize();
         const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
         const up = new THREE.Vector3().crossVectors(direction, right);
+        const trajectoryBounds = new THREE.Box3();
+        trajectoryBounds.min.set(Infinity, Infinity, Infinity);
+        trajectoryBounds.max.set(-Infinity, -Infinity, -Infinity);
         let pointCount = 0;
 
         for (let index = 0; index < sampleCount; index++) {
@@ -56,7 +83,26 @@ export class SimulationCamera {
             points[pointCount * 3] = sample[0];
             points[pointCount * 3 + 1] = sample[1];
             points[pointCount * 3 + 2] = sample[2];
+            trajectoryBounds.min.x = Math.min(trajectoryBounds.min.x, sample[0]);
+            trajectoryBounds.min.y = Math.min(trajectoryBounds.min.y, sample[1]);
+            trajectoryBounds.min.z = Math.min(trajectoryBounds.min.z, sample[2]);
+            trajectoryBounds.max.x = Math.max(trajectoryBounds.max.x, sample[0]);
+            trajectoryBounds.max.y = Math.max(trajectoryBounds.max.y, sample[1]);
+            trajectoryBounds.max.z = Math.max(trajectoryBounds.max.z, sample[2]);
             pointCount++;
+        }
+        if (extraBounds) {
+            for (let index = 0; index < 8; index++) {
+                const offset = pointCount * 3;
+                points[offset] = index & 1 ? extraBounds.max.x : extraBounds.min.x;
+                points[offset + 1] = index & 2
+                    ? extraBounds.max.y
+                    : extraBounds.min.y;
+                points[offset + 2] = index & 4
+                    ? extraBounds.max.z
+                    : extraBounds.min.z;
+                pointCount++;
+            }
         }
 
         let minRight = Infinity;
@@ -109,7 +155,7 @@ export class SimulationCamera {
             this.camera.far = 100;
             this.camera.updateProjectionMatrix();
             this.controls.update();
-            return;
+            return trajectoryBounds;
         }
 
         const fitProjection = (distance: number): [number, number, number] => {
@@ -212,6 +258,7 @@ export class SimulationCamera {
         this.camera.far = Math.max(farthestDistance * 100, 1);
         this.camera.updateProjectionMatrix();
         this.controls.update();
+        return trajectoryBounds;
     }
 
     update(elapsed: number): void {

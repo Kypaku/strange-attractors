@@ -24,7 +24,7 @@ const parameters = computed(() => attractorParameters[attractor.value]);
 const dt = ref(initialParameters.dt);
 const particleCount = ref(initialParameters.particleCount);
 const tail = ref(initialParameters.tail);
-const autoRotate = ref(initialParameters.autoRotate);
+const autoRotate = ref(initialParameters.autoRotate); const coordinateGrid = ref(initialParameters.coordinateGrid);
 const palette = ref<PaletteKey>(initialParameters.palette); const singleColor = ref(initialParameters.singleColor);
 const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
 const paused = ref(!settings.autostart); const hasStarted = ref(settings.autostart);
@@ -43,7 +43,7 @@ onMounted(() => {
         count: particleCount.value,
         tail: tail.value,
         paused: paused.value,
-        autoRotate: autoRotate.value,
+        autoRotate: autoRotate.value, coordinateGrid: coordinateGrid.value,
         palette: palette.value,
         singleColor: singleColor.value,
         trajectory: trajectory.value,
@@ -73,7 +73,7 @@ function parameterSnapshot(): ViewerParameters {
         dt: dt.value,
         particleCount: particleCount.value,
         tail: tail.value,
-        autoRotate: autoRotate.value,
+        autoRotate: autoRotate.value, coordinateGrid: coordinateGrid.value,
         palette: palette.value,
         singleColor: singleColor.value,
         trajectory: trajectory.value,
@@ -94,7 +94,7 @@ function applyParameters(
         dt: value.dt,
         count: value.particleCount,
         tail: value.tail,
-        autoRotate: value.autoRotate,
+        autoRotate: value.autoRotate, coordinateGrid: value.coordinateGrid,
         palette: value.palette,
         singleColor: value.singleColor,
         trajectory: value.trajectory,
@@ -111,7 +111,7 @@ function applyParameters(
     dt.value = value.dt;
     particleCount.value = value.particleCount;
     tail.value = value.tail;
-    autoRotate.value = value.autoRotate;
+    autoRotate.value = value.autoRotate; coordinateGrid.value = value.coordinateGrid;
     palette.value = value.palette;
     singleColor.value = value.singleColor;
     trajectory.value = value.trajectory;
@@ -209,7 +209,7 @@ function reset(): void {
         :dt="dt"
         :particle-count="particleCount"
         :tail="tail"
-        :auto-rotate="autoRotate"
+        :auto-rotate="autoRotate" :coordinate-grid="coordinateGrid"
         :palette="palette"
         :single-color="singleColor"
         :trajectory="trajectory"
@@ -223,7 +223,7 @@ function reset(): void {
         @update:dt="updateDt"
         @update:particle-count="updateParticleCount"
         @update:tail="updateTail"
-        @update:auto-rotate="updateAutoRotate"
+        @update:auto-rotate="updateAutoRotate" @update:coordinate-grid="coordinateGrid = $event; simulation?.setCoordinateGrid($event); persistParameters()"
         @update:palette="updatePalette"
         @update:single-color="updateSingleColor"
         @update:trajectory="updateTrajectory"

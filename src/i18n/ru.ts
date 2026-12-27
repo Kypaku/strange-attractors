@@ -20,6 +20,7 @@ const ru: Record<string, string> = {
     'Particles': 'Частицы',
     'Tail length (points)': 'Длина хвоста (точек)',
     'Auto-rotate': 'Автоповорот',
+    'Coordinate grid': 'Координатная сетка',
     'Start': 'Старт',
     'Pause': 'Пауза',
     'Resume': 'Продолжить',
