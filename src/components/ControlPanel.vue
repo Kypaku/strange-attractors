@@ -15,10 +15,15 @@ import {
     isPositiveDt,
     isTailLength,
 } from '../parameters';
-import type { TrajectoryMode, ViewerParameters } from '../parameters';
+import type {
+    TrajectoryMode, ViewerParameters,
+    ViewerView,
+    VisibleGraphs,
+} from '../parameters';
 import SettingsDialog from './SettingsDialog.vue';
 import SliderControl from './SliderControl.vue';
 import TrajectoryControl from './TrajectoryControl.vue';
+import ViewControl from './ViewControl.vue';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -30,6 +35,8 @@ const props = defineProps<{
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
+    view: ViewerView;
+    graphs: VisibleGraphs;
     paused: boolean;
     hasStarted: boolean;
     autostart: boolean;
@@ -47,6 +54,8 @@ const emit = defineEmits<{
     'update:palette': [value: PaletteKey];
     'update:singleColor': [value: string];
     'update:trajectory': [value: TrajectoryMode];
+    'update:view': [value: ViewerView];
+    'update:graphs': [value: VisibleGraphs];
     saveParameters: [];
     loadParameters: [
         value: ViewerParameters,
@@ -63,16 +72,13 @@ const emit = defineEmits<{
 const definition = computed(() => ATTRACTORS[props.attractor]);
 
 function inputAttractor(event: Event): AttractorKey {
-    return (event.target as HTMLSelectElement).value as AttractorKey;
-}
+    return (event.target as HTMLSelectElement).value as AttractorKey; }
 
 function inputPalette(event: Event): PaletteKey {
-    return (event.target as HTMLSelectElement).value as PaletteKey;
-}
+    return (event.target as HTMLSelectElement).value as PaletteKey; }
 
 function inputSingleColor(event: Event): string {
-    return (event.target as HTMLInputElement).value;
-}
+    return (event.target as HTMLInputElement).value; }
 
 const previewColors = computed(() => {
     const count = Math.min(props.particleCount, 64);
@@ -108,20 +114,25 @@ const previewColors = computed(() => {
             </option>
         </select>
 
+        <ViewControl
+            :view="view"
+            :graphs="graphs"
+            @update:view="emit('update:view', $event)"
+            @update:graphs="emit('update:graphs', $event)"
+        />
+
         <div class="sec">{{ t('Parameters') }}</div>
         <div id="params">
-            <SliderControl
-                v-for="parameter in definition.spec"
-                :id="`parameter-${parameter.key}`"
-                :key="parameter.key"
-                :label="parameter.label"
-                :model-value="parameters[parameter.key]"
-                :min="parameter.min"
-                :max="parameter.max"
-                :step="parameter.step"
-                :default-value="parameter.defaultValue"
-                :is-valid="isFiniteNumber"
-                @update:model-value="emit('update:parameter', parameter.key, $event)"
+            <SliderControl v-for="parameter in definition.spec"
+                           :id="`parameter-${parameter.key}`" :key="parameter.key"
+                           :label="parameter.label"
+                           :model-value="parameters[parameter.key]"
+                           :min="parameter.min"
+                           :max="parameter.max"
+                           :step="parameter.step"
+                           :default-value="parameter.defaultValue"
+                           :is-valid="isFiniteNumber"
+                           @update:model-value="emit('update:parameter', parameter.key, $event)"
             />
         </div>
 
@@ -153,47 +164,40 @@ const previewColors = computed(() => {
             >
         </div>
 
-        <TrajectoryControl
-            :model-value="trajectory"
-            @update:model-value="emit('update:trajectory', $event)"
+        <TrajectoryControl :model-value="trajectory"
+                           @update:model-value="emit('update:trajectory', $event)"
         />
 
-        <SliderControl
-            id="dt"
-            :label="t('Integration step dt')"
-            :model-value="dt"
-            :min="0.001"
-            :max="0.02"
-            :step="0.0005"
-            :default-value="DEFAULT_DT"
-            :is-valid="isPositiveDt"
-            @update:model-value="emit('update:dt', $event)"
+        <SliderControl id="dt" :label="t('Integration step dt')"
+                       :model-value="dt"
+                       :min="0.001"
+                       :max="0.02"
+                       :step="0.0005"
+                       :default-value="DEFAULT_DT"
+                       :is-valid="isPositiveDt"
+                       @update:model-value="emit('update:dt', $event)"
         />
 
-        <SliderControl
-            id="n"
-            :label="t('Particles')"
-            :model-value="particleCount"
-            :min="1"
-            :max="Math.max(20, particleCount)"
-            :step="1"
-            :default-value="DEFAULT_PARTICLE_COUNT"
-            integer
-            :is-valid="isParticleCount"
-            @update:model-value="emit('update:particleCount', $event)"
+        <SliderControl id="n" :label="t('Particles')"
+                       :model-value="particleCount"
+                       :min="1"
+                       :max="Math.max(20, particleCount)"
+                       :step="1"
+                       :default-value="DEFAULT_PARTICLE_COUNT"
+                       integer
+                       :is-valid="isParticleCount"
+                       @update:model-value="emit('update:particleCount', $event)"
         />
 
-        <SliderControl
-            id="tail"
-            :label="t('Tail length (points)')"
-            :model-value="tail"
-            :min="100"
-            :max="4000"
-            :step="50"
-            :default-value="DEFAULT_TAIL"
-            integer
-            :is-valid="isTailLength"
-            @update:model-value="emit('update:tail', $event)"
+        <SliderControl id="tail" :label="t('Tail length (points)')"
+                       :model-value="tail"
+                       :min="100"
+                       :max="4000"
+                       :step="50"
+                       :default-value="DEFAULT_TAIL"
+                       integer
+                       :is-valid="isTailLength"
+                       @update:model-value="emit('update:tail', $event)"
         />
 
         <label class="chk">
@@ -201,6 +205,7 @@ const previewColors = computed(() => {
                 id="autorot"
                 type="checkbox"
                 :checked="autoRotate"
+                :disabled="view === '1d'"
                 @change="emit('update:autoRotate', ($event.target as HTMLInputElement).checked)"
             >
             {{ t('Auto-rotate') }}
@@ -213,19 +218,17 @@ const previewColors = computed(() => {
             <button id="reset" @click="emit('reset')">{{ t('Reset') }}</button>
         </div>
 
-        <SettingsDialog
-            :autostart="autostart"
-            :language="language"
-            :frame-rate-limit="frameRateLimit"
-            @update:autostart="emit('update:autostart', $event)"
-            @update:language="emit('update:language', $event)"
-            @save-parameters="emit('saveParameters')"
-            @load-parameters="(
-                value,
-                onResult,
-            ) => emit('loadParameters', value, onResult)"
-            @restore-parameters="emit('restoreParameters')"
-            @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
+        <SettingsDialog :autostart="autostart" :language="language"
+                        :frame-rate-limit="frameRateLimit"
+                        @update:autostart="emit('update:autostart', $event)"
+                        @update:language="emit('update:language', $event)"
+                        @save-parameters="emit('saveParameters')"
+                        @load-parameters="(
+                            value,
+                            onResult,
+                        ) => emit('loadParameters', value, onResult)"
+                        @restore-parameters="emit('restoreParameters')"
+                        @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
         />
 
         <div id="eq">

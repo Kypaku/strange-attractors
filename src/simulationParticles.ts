@@ -16,10 +16,10 @@ const INITIAL_TAIL_CAPACITY = 4000;
 const SEPARATION = 0.004;
 
 interface Particle extends TrajectoryObjects {
-    geometry: THREE.BufferGeometry;
-    position: Float32Array;
+    geometry: THREE.BufferGeometry; position: Float32Array; time: Float64Array;
     positionAttribute: THREE.BufferAttribute;
     color: THREE.Color;
+    graphColor: string; graphRgb: Uint8ClampedArray;
     start: Vector3Tuple;
     state: Vector3Tuple;
     count: number;
@@ -181,6 +181,11 @@ export class ParticleBuffers {
                     (particle.count - value) * 3,
                     particle.count * 3,
                 );
+                particle.time.copyWithin(
+                    0,
+                    particle.count - value,
+                    particle.count,
+                );
                 particle.count = value;
                 particle.geometry.setDrawRange(0, value);
             }
@@ -227,6 +232,7 @@ export class ParticleBuffers {
         derivative: Derivative,
         parameters: AttractorParameters,
         dt: number,
+        startTime: number,
     ): void {
         const storedSteps = Math.min(steps, this.tail);
         const firstStoredStep = steps - storedSteps;
@@ -236,6 +242,7 @@ export class ParticleBuffers {
             const excess = count + storedSteps - this.tail;
             if (excess > 0) {
                 particle.position.copyWithin(0, excess * 3, count * 3);
+                particle.time.copyWithin(0, excess, count);
                 count -= excess;
             }
             for (let substep = 0; substep < steps; substep++) {
@@ -251,6 +258,7 @@ export class ParticleBuffers {
                 particle.position[offset] = particle.state[0];
                 particle.position[offset + 1] = particle.state[1];
                 particle.position[offset + 2] = particle.state[2];
+                particle.time[count] = startTime + (substep + 1) * dt;
                 count++;
             }
             particle.count = count;
@@ -268,6 +276,18 @@ export class ParticleBuffers {
         this.clearParticles();
         this.headGeometry.dispose();
     }
+
+    getActiveCount(): number { return this.count; }
+
+    getTailCount(index: number): number { return this.particles[index].count; }
+
+    getPosition(index: number): Float32Array { return this.particles[index].position; }
+
+    getTime(index: number): Float64Array { return this.particles[index].time; }
+
+    getGraphColor(index: number): string { return this.particles[index].graphColor; }
+
+    getGraphRgb(index: number): Uint8ClampedArray { return this.particles[index].graphRgb; }
 
     private seed(particle: Particle): void {
         copyState(particle.state, particle.start);
@@ -289,6 +309,7 @@ export class ParticleBuffers {
         const position = new Float32Array(capacity * 3);
         const colorValues = new Float32Array(capacity * 3);
         const geometry = new THREE.BufferGeometry();
+        const time = new Float64Array(capacity);
         const positionAttribute = new THREE.BufferAttribute(position, 3);
         positionAttribute.setUsage(THREE.DynamicDrawUsage);
         geometry.setAttribute('position', positionAttribute);
@@ -314,8 +335,10 @@ export class ParticleBuffers {
         const particle: Particle = {
             geometry,
             position,
+            time,
             positionAttribute,
             color,
+            graphColor: '', graphRgb: new Uint8ClampedArray(3),
             ...trajectoryObjects,
             start: source ? [...source.start] : [0, 0, 0],
             state: source ? [...source.state] : [0, 0, 0],
@@ -323,6 +346,7 @@ export class ParticleBuffers {
         };
         if (source) {
             position.set(source.position.subarray(0, particle.count * 3));
+            time.set(source.time.subarray(0, particle.count));
             geometry.setDrawRange(0, particle.count);
         }
         setTrajectoryVisibility(
@@ -443,6 +467,11 @@ export class ParticleBuffers {
                 palette.b,
                 THREE.SRGBColorSpace,
             );
+            particle.graphColor = `rgb(${Math.round(palette.r * 255)} ${
+                Math.round(palette.g * 255)
+            } ${Math.round(palette.b * 255)})`;
+            particle.graphRgb[0] = Math.round(palette.r * 255);
+            particle.graphRgb[1] = Math.round(palette.g * 255); particle.graphRgb[2] = Math.round(palette.b * 255);
             const values = particle.geometry.getAttribute('color');
             const array = values.array as Float32Array;
             for (let point = 0; point < this.tail; point++) {

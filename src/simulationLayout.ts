@@ -32,6 +32,18 @@ export class SimulationLayout {
         return this.pending;
     }
 
+    get left(): number {
+        return this.viewportLeft;
+    }
+
+    get width(): number {
+        return this.viewportWidth;
+    }
+
+    get height(): number {
+        return this.viewportHeight;
+    }
+
     resize(): boolean {
         const panelEdge = this.panel?.getBoundingClientRect().right ?? 0;
         const width = Math.max(1, window.innerWidth - panelEdge);

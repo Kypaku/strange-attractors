@@ -8,11 +8,16 @@ import { copyState, isStateValid, rk4 } from './math';
 import type { Vector3Tuple } from './math';
 import type { PaletteKey } from './palettes';
 import { DEFAULT_PARTICLE_COUNT, DEFAULT_TAIL } from './parameters';
-import type { TrajectoryMode } from './parameters';
+import type {
+    TrajectoryMode,
+    ViewerView,
+    VisibleGraphs,
+} from './parameters';
 import { SimulationCamera } from './simulationCamera';
 import { SimulationLayout } from './simulationLayout';
 import { ParticleBuffers } from './simulationParticles';
 import { SimulationTiming } from './simulationTiming';
+import { TimeGraphRenderer } from './views/timeGraphs';
 import { createTrajectoryPointMaterial } from './trajectoryRendering';
 
 interface SimulationState {
@@ -25,6 +30,8 @@ interface SimulationState {
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
+    view: ViewerView;
+    graphs: VisibleGraphs;
 }
 
 export interface SimulationOptions {
@@ -38,6 +45,8 @@ export interface SimulationOptions {
     palette: PaletteKey;
     singleColor: string;
     trajectory: TrajectoryMode;
+    view: ViewerView;
+    graphs: VisibleGraphs;
     frameRateLimit: number;
     onFps: (fps: string) => void;
 }
@@ -52,11 +61,16 @@ export class AttractorSimulation {
     private readonly particles: ParticleBuffers;
     private readonly layout: SimulationLayout;
     private readonly timing: SimulationTiming;
+    private readonly graphs: TimeGraphRenderer;
     private readonly state: SimulationState;
+    private simulationTime = 0;
     private frameId = 0;
     private disposed = false;
 
-    constructor(host: HTMLElement, options: SimulationOptions) {
+    constructor(
+        private readonly host: HTMLElement,
+        options: SimulationOptions,
+    ) {
         this.state = {
             key: options.attractor,
             parameters: { ...options.parameters },
@@ -67,6 +81,8 @@ export class AttractorSimulation {
             palette: options.palette,
             singleColor: options.singleColor,
             trajectory: options.trajectory,
+            view: options.view,
+            graphs: { ...options.graphs },
         };
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -112,6 +128,14 @@ export class AttractorSimulation {
             this.camera,
         );
         this.layout.initialize();
+        this.graphs = new TimeGraphRenderer(host, this.particles);
+        this.graphs.setOptions(this.state.graphs, this.state.trajectory);
+        this.graphs.resize(
+            this.layout.left,
+            this.layout.width,
+            this.layout.height,
+        );
+        this.setView(this.state.view);
         this.timing = new SimulationTiming(
             options.frameRateLimit,
             options.onFps,
@@ -144,6 +168,26 @@ export class AttractorSimulation {
     setTrajectory(value: TrajectoryMode): void {
         this.state.trajectory = value;
         this.particles.setTrajectory(value);
+        this.graphs.setOptions(this.state.graphs, value);
+        this.graphs.render();
+    }
+
+    setView(value: ViewerView): void {
+        this.state.view = value;
+        const graphView = value === '1d';
+        if (graphView) {
+            this.renderer.domElement.remove();
+        } else if (!this.renderer.domElement.isConnected) {
+            this.host.appendChild(this.renderer.domElement);
+        }
+        this.graphs.setActive(graphView);
+        this.graphs.render();
+    }
+
+    setGraphs(value: VisibleGraphs): void {
+        this.state.graphs = { ...value };
+        this.graphs.setOptions(this.state.graphs, this.state.trajectory);
+        this.graphs.render();
     }
 
     setParticleCount(value: number): boolean {
@@ -176,6 +220,8 @@ export class AttractorSimulation {
         palette: PaletteKey;
         singleColor: string;
         trajectory: TrajectoryMode;
+        view: ViewerView;
+        graphs: VisibleGraphs;
     }): boolean {
         if (!this.particles.applyCapacity(options.count, options.tail)) {
             return false;
@@ -188,6 +234,8 @@ export class AttractorSimulation {
         this.state.palette = options.palette;
         this.state.singleColor = options.singleColor;
         this.state.trajectory = options.trajectory;
+        this.state.view = options.view;
+        this.state.graphs = { ...options.graphs };
         this.camera.setAutoRotate(options.autoRotate);
         this.timing.reset();
         this.particles.configure({
@@ -198,6 +246,8 @@ export class AttractorSimulation {
             trajectory: options.trajectory,
         });
         this.rebuild(true);
+        this.setView(options.view);
+        this.setGraphs(options.graphs);
         return true;
     }
 
@@ -232,6 +282,7 @@ export class AttractorSimulation {
         this.disposed = true;
         window.cancelAnimationFrame(this.frameId);
         this.layout.dispose();
+        this.graphs.dispose();
         this.camera.dispose();
         this.particles.dispose();
         this.lineMaterial.dispose();
@@ -259,6 +310,8 @@ export class AttractorSimulation {
 
     // Полная перестройка: выходим на аттрактор транзитом, частицы стартуют рядом
     private rebuild(fit: boolean): void {
+        this.simulationTime = 0;
+        this.graphs.reset();
         const definition = ATTRACTORS[this.state.key];
         const step = this.state.dt;
         const state: Vector3Tuple = [
@@ -293,6 +346,11 @@ export class AttractorSimulation {
         const resized = this.layout.resizePending;
         if (resized) {
             this.layout.resize();
+            this.graphs.resize(
+                this.layout.left,
+                this.layout.width,
+                this.layout.height,
+            );
         }
         if (!this.timing.beginFrame(frameTime, this.state.paused, resized)) {
             return;
@@ -300,16 +358,24 @@ export class AttractorSimulation {
 
         if (!this.state.paused) {
             const definition = ATTRACTORS[this.state.key];
+            const steps = this.timing.consumeSteps();
             this.particles.advance(
-                this.timing.consumeSteps(),
+                steps,
                 definition.derivative,
                 this.state.parameters,
                 this.state.dt,
+                this.simulationTime,
             );
+            this.simulationTime += steps * this.state.dt;
         }
 
-        this.camera.update(this.timing.consumeControlElapsed());
-        this.renderer.render(this.scene, this.camera.camera);
+        const controlElapsed = this.timing.consumeControlElapsed();
+        if (this.state.view === '1d') {
+            this.graphs.render();
+        } else {
+            this.camera.update(controlElapsed);
+            this.renderer.render(this.scene, this.camera.camera);
+        }
         this.timing.markRendered();
     };
 }

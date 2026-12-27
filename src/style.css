@@ -111,6 +111,50 @@ select {
     font-size: 13.5px;
 }
 
+.view-control,
+.graph-control {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    min-width: 0;
+    margin: 10px 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.view-control legend,
+.graph-control legend {
+    margin-bottom: 5px;
+    color: #8b93a3;
+    font-size: 12.5px;
+}
+
+.view-control label,
+.graph-control label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 6px 8px;
+    border: 1px solid #2a3245;
+    border-radius: 8px;
+    background: #141926;
+    cursor: pointer;
+    font-size: 12.5px;
+}
+
+.view-control input,
+.graph-control input {
+    flex: none;
+    margin: 0;
+    accent-color: #5b8cff;
+}
+
+.graph-control {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin-top: 8px;
+}
+
 .palette-label,
 .single-color-control label {
     color: #8b93a3;
@@ -197,6 +241,15 @@ select {
     accent-color: #5b8cff;
     width: 16px;
     height: 16px;
+}
+
+.chk:has(input:disabled) {
+    color: #626a78;
+    cursor: default;
+}
+
+#time-graphs {
+    z-index: 0;
 }
 
 .btns {
@@ -407,7 +460,9 @@ button:hover {
 
 @media (max-width: 700px) {
     #panel {
-        width: 240px;
+        box-sizing: border-box;
+        width: 200px;
+        padding: 12px;
     }
 
     #hint {
