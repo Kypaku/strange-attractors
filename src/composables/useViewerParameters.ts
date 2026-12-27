@@ -1,0 +1,112 @@
+import type { Ref } from 'vue';
+import { ATTRACTOR_KEYS } from '../attractors';
+import type { AttractorKey } from '../attractors';
+import type { CustomPalette, PaletteSelection } from '../palettes';
+import type {
+    AttractorParameterValues,
+    TrajectoryMode,
+    ViewerParameters,
+    ViewerView,
+    VisibleGraphs,
+} from '../parameters';
+import type { AttractorSimulation } from '../simulation';
+import { usePersistedUpdate } from './usePersistedUpdate';
+
+interface ViewerParameterRefs {
+    attractor: Ref<AttractorKey>;
+    attractorParameters: AttractorParameterValues;
+    dt: Ref<number>;
+    particleCount: Ref<number>;
+    tail: Ref<number>;
+    autoRotate: Ref<boolean>;
+    palette: Ref<PaletteSelection>;
+    singleColor: Ref<string>;
+    trajectory: Ref<TrajectoryMode>;
+    view: Ref<ViewerView>;
+    graphs: Ref<VisibleGraphs>;
+}
+
+interface ViewerParameterOptions {
+    refs: ViewerParameterRefs;
+    simulation: () => AttractorSimulation | null;
+    currentPalette: () => CustomPalette | undefined;
+    persist: () => void;
+}
+
+export function useViewerParameters(options: ViewerParameterOptions) {
+    const { refs } = options;
+    const updateDt = usePersistedUpdate(
+        refs.dt,
+        (value) => options.simulation()?.setDt(value),
+        options.persist,
+    );
+    const updateParticleCount = usePersistedUpdate(
+        refs.particleCount,
+        (value) => options.simulation()?.setParticleCount(value),
+        options.persist,
+    );
+    const updateTail = usePersistedUpdate(
+        refs.tail,
+        (value) => options.simulation()?.setTail(value),
+        options.persist,
+    );
+    const updateAutoRotate = usePersistedUpdate(
+        refs.autoRotate,
+        (value) => options.simulation()?.setAutoRotate(value),
+        options.persist,
+    );
+    const updateTrajectory = usePersistedUpdate(
+        refs.trajectory,
+        (value) => options.simulation()?.setTrajectory(value),
+        options.persist,
+    );
+
+    function snapshot(): ViewerParameters {
+        const attractorParameters = Object.fromEntries(
+            ATTRACTOR_KEYS.map((key) => [
+                key,
+                { ...refs.attractorParameters[key] },
+            ]),
+        ) as AttractorParameterValues;
+        return {
+            attractor: refs.attractor.value,
+            attractorParameters,
+            dt: refs.dt.value,
+            particleCount: refs.particleCount.value,
+            tail: refs.tail.value,
+            autoRotate: refs.autoRotate.value,
+            palette: refs.palette.value,
+            singleColor: refs.singleColor.value,
+            trajectory: refs.trajectory.value,
+            view: refs.view.value,
+            graphs: { ...refs.graphs.value },
+            customPalette: options.currentPalette(),
+        };
+    }
+
+    function updateAttractor(value: AttractorKey): void {
+        refs.attractor.value = value;
+        options.simulation()?.setAttractor(
+            value,
+            refs.attractorParameters[value],
+        );
+        options.persist();
+    }
+
+    function updateParameter(key: string, value: number): void {
+        refs.attractorParameters[refs.attractor.value][key] = value;
+        options.simulation()?.setParameter(key, value);
+        options.persist();
+    }
+
+    return {
+        snapshot,
+        updateAttractor,
+        updateParameter,
+        updateDt,
+        updateParticleCount,
+        updateTail,
+        updateAutoRotate,
+        updateTrajectory,
+    };
+}

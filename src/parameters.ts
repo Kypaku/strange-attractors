@@ -1,12 +1,13 @@
 import { ATTRACTOR_KEYS, ATTRACTORS } from './attractors';
 import type { AttractorKey, AttractorParameters } from './attractors';
+import { normalizeCustomPalette } from './palettes/customPalettes';
 import {
     DEFAULT_PALETTE,
     DEFAULT_SINGLE_COLOR,
-    isPaletteKey,
+    isPaletteSelection,
     isSingleColor,
 } from './palettes';
-import type { PaletteKey } from './palettes';
+import type { CustomPalette, PaletteSelection } from './palettes';
 
 export const PARAMETERS_FORMAT = 'strange-attractors';
 export const PARAMETERS_FORMAT_VERSION = 1;
@@ -24,11 +25,12 @@ export interface ViewerParameters {
     particleCount: number;
     tail: number;
     autoRotate: boolean;
-    palette: PaletteKey;
+    palette: PaletteSelection;
     singleColor: string;
     trajectory: TrajectoryMode;
     view: ViewerView;
     graphs: VisibleGraphs;
+    customPalette?: CustomPalette;
 }
 
 interface ParameterFile {
@@ -160,7 +162,7 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
         autoRotate: typeof stored.autoRotate === 'boolean'
             ? stored.autoRotate
             : defaults.autoRotate,
-        palette: isPaletteKey(stored.palette)
+        palette: isPaletteSelection(stored.palette)
             ? stored.palette
             : defaults.palette,
         singleColor: isSingleColor(stored.singleColor)
@@ -173,6 +175,7 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
                 : defaults.trajectory,
         view: isViewerView(stored.view) ? stored.view : defaults.view,
         graphs: normalizeGraphs(stored.graphs),
+        customPalette: normalizeCustomPalette(stored.customPalette) ?? undefined,
     };
 }
 
@@ -201,7 +204,7 @@ function isValidParameters(value: unknown): value is ViewerParameters {
         || !isParticleCount(value.particleCount)
         || !isTailLength(value.tail)
         || typeof value.autoRotate !== 'boolean'
-        || ('palette' in value && !isPaletteKey(value.palette))
+        || ('palette' in value && !isPaletteSelection(value.palette))
         || ('singleColor' in value && !isSingleColor(value.singleColor))
         || ('trajectory' in value && !isTrajectoryMode(value.trajectory))
         || (
@@ -212,6 +215,10 @@ function isValidParameters(value: unknown): value is ViewerParameters {
         || ('view' in value && !isViewerView(value.view))
         || !isRecord(value.attractorParameters)
     ) {
+        return false;
+    }
+    if (isRecord(value.customPalette)
+        && !normalizeCustomPalette(value.customPalette)) {
         return false;
     }
 
@@ -249,7 +256,12 @@ export function parametersFromFileJson(value: string): ViewerParameters | null {
         ) {
             return null;
         }
-        return normalizeStoredParameters(parsed.parameters);
+        const parameters = normalizeStoredParameters(parsed.parameters);
+        if (parameters.palette.startsWith('custom:')
+            && !parameters.customPalette) {
+            return null;
+        }
+        return parameters;
     } catch {
         return null;
     }
