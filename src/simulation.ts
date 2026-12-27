@@ -11,6 +11,13 @@ import type { Vector3Tuple } from './math';
 import { paletteColor } from './palettes';
 import type { PaletteKey } from './palettes';
 import { DEFAULT_PARTICLE_COUNT, DEFAULT_TAIL } from './parameters';
+import type { TrajectoryMode } from './parameters';
+import {
+    createTrajectoryObjects,
+    createTrajectoryPointMaterial,
+    setTrajectoryVisibility,
+} from './trajectoryRendering';
+import type { TrajectoryObjects } from './trajectoryRendering';
 
 const INITIAL_PARTICLE_CAPACITY = 20;
 const INITIAL_TAIL_CAPACITY = 4000;
@@ -21,12 +28,11 @@ const CONTROLS_DAMPING_FACTOR = 0.08;
 const CONTROLS_REFERENCE_FPS = 60;
 const SEPARATION = 0.004;
 
-interface Particle {
+interface Particle extends TrajectoryObjects {
     geometry: THREE.BufferGeometry;
     position: Float32Array;
     positionAttribute: THREE.BufferAttribute;
     color: THREE.Color;
-    line: THREE.Line;
     start: Vector3Tuple;
     state: Vector3Tuple;
     count: number;
@@ -41,6 +47,7 @@ interface SimulationState {
     paused: boolean;
     palette: PaletteKey;
     singleColor: string;
+    trajectory: TrajectoryMode;
 }
 
 interface HeadBuffers {
@@ -61,6 +68,7 @@ export interface SimulationOptions {
     autoRotate: boolean;
     palette: PaletteKey;
     singleColor: string;
+    trajectory: TrajectoryMode;
     frameRateLimit: number;
     onFps: (fps: string) => void;
 }
@@ -73,6 +81,7 @@ export class AttractorSimulation {
     private readonly camera: THREE.PerspectiveCamera;
     private readonly controls: OrbitControls;
     private readonly lineMaterial: THREE.LineBasicMaterial;
+    private readonly trajectoryPointMaterial: THREE.ShaderMaterial;
     private readonly headMaterial: THREE.PointsMaterial;
     private readonly particles: Particle[] = [];
     private readonly headPoints: THREE.Points;
@@ -127,6 +136,7 @@ export class AttractorSimulation {
             paused: options.paused,
             palette: options.palette,
             singleColor: options.singleColor,
+            trajectory: options.trajectory,
         };
         this.tailGradient = new Float32Array(this.tailCapacity);
         this.updateTailGradient();
@@ -160,6 +170,9 @@ export class AttractorSimulation {
             blending: THREE.AdditiveBlending,
             depthWrite: false,
         });
+        this.trajectoryPointMaterial = createTrajectoryPointMaterial(
+            this.renderer.getPixelRatio(),
+        );
         let head: HeadBuffers;
         try {
             head = this.createInitialBuffers();
@@ -225,6 +238,17 @@ export class AttractorSimulation {
         this.updateColors();
     }
 
+    setTrajectory(value: TrajectoryMode): void {
+        this.state.trajectory = value;
+        for (let index = 0; index < this.particles.length; index++) {
+            setTrajectoryVisibility(
+                this.particles[index],
+                value,
+                index < this.state.count,
+            );
+        }
+    }
+
     setParticleCount(value: number): boolean {
         const previous = this.state.count;
         const needsColors = value > this.particleCapacity;
@@ -233,7 +257,11 @@ export class AttractorSimulation {
         }
         this.state.count = value;
         for (let index = 0; index < this.particles.length; index++) {
-            this.particles[index].line.visible = index < value;
+            setTrajectoryVisibility(
+                this.particles[index],
+                this.state.trajectory,
+                index < value,
+            );
         }
         for (let index = previous; index < value; index++) {
             const particle = this.particles[index];
@@ -289,6 +317,7 @@ export class AttractorSimulation {
         autoRotate: boolean;
         palette: PaletteKey;
         singleColor: string;
+        trajectory: TrajectoryMode;
     }): boolean {
         if (!this.growBuffers(options.count, options.tail)) {
             return false;
@@ -300,6 +329,7 @@ export class AttractorSimulation {
         this.state.tail = options.tail;
         this.state.palette = options.palette;
         this.state.singleColor = options.singleColor;
+        this.state.trajectory = options.trajectory;
         this.autoRotate = options.autoRotate;
         this.simulationElapsed = 0;
         this.stepAccumulator = 0;
@@ -354,6 +384,7 @@ export class AttractorSimulation {
         }
         this.headGeometry.dispose();
         this.lineMaterial.dispose();
+        this.trajectoryPointMaterial.dispose();
         this.headMaterial.dispose();
         this.renderer.dispose();
         this.renderer.domElement.remove();
@@ -378,8 +409,12 @@ export class AttractorSimulation {
         geometry.setAttribute('position', positionAttribute);
         geometry.setAttribute('color', new THREE.BufferAttribute(colorValues, 3));
         geometry.setDrawRange(0, 0);
-        const line = new THREE.Line(geometry, this.lineMaterial);
-        line.frustumCulled = false;
+        const trajectoryObjects = createTrajectoryObjects(
+            geometry,
+            this.lineMaterial,
+            this.trajectoryPointMaterial,
+            this.state.trajectory,
+        );
         const palette = paletteColor(
             this.state.palette,
             index,
@@ -396,16 +431,20 @@ export class AttractorSimulation {
             position,
             positionAttribute,
             color,
-            line,
+            ...trajectoryObjects,
             start: source ? [...source.start] : [0, 0, 0],
             state: source ? [...source.state] : [0, 0, 0],
             count: source?.count ?? 0,
         };
         if (source) {
             position.set(source.position.subarray(0, particle.count * 3));
-            line.visible = source.line.visible;
             geometry.setDrawRange(0, particle.count);
         }
+        setTrajectoryVisibility(
+            particle,
+            this.state.trajectory,
+            index < this.state.count,
+        );
         return particle;
     }
 
@@ -441,6 +480,7 @@ export class AttractorSimulation {
             const particle = this.createParticle(index, this.tailCapacity);
             this.particles.push(particle);
             this.scene.add(particle.line);
+            this.scene.add(particle.points);
         }
         return this.createHeadBuffers(this.particles);
     }
@@ -448,6 +488,7 @@ export class AttractorSimulation {
     private clearParticleBuffers(): void {
         for (const particle of this.particles) {
             this.scene.remove(particle.line);
+            this.scene.remove(particle.points);
             particle.geometry.dispose();
         }
         this.particles.length = 0;
@@ -482,12 +523,14 @@ export class AttractorSimulation {
 
         for (const particle of this.particles) {
             this.scene.remove(particle.line);
+            this.scene.remove(particle.points);
             particle.geometry.dispose();
         }
         this.particles.length = 0;
         for (const particle of nextParticles) {
             this.particles.push(particle);
             this.scene.add(particle.line);
+            this.scene.add(particle.points);
         }
         this.headGeometry.dispose();
         this.headPosition = nextHead.position;
@@ -749,7 +792,11 @@ export class AttractorSimulation {
             particle.start[1] = state[1] + index * SEPARATION;
             particle.start[2] = state[2] + 0.6 * index * SEPARATION;
             this.seed(particle);
-            particle.line.visible = index < this.state.count;
+            setTrajectoryVisibility(
+                particle,
+                this.state.trajectory,
+                index < this.state.count,
+            );
             this.headPosition[index * 3] = particle.state[0];
             this.headPosition[index * 3 + 1] = particle.state[1];
             this.headPosition[index * 3 + 2] = particle.state[2];

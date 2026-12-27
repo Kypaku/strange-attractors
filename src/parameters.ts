@@ -12,6 +12,7 @@ export const PARAMETERS_FORMAT = 'strange-attractors';
 export const PARAMETERS_FORMAT_VERSION = 1;
 
 export type AttractorParameterValues = Record<AttractorKey, AttractorParameters>;
+export type TrajectoryMode = 'lines' | 'points';
 
 export interface ViewerParameters {
     attractor: AttractorKey;
@@ -22,6 +23,7 @@ export interface ViewerParameters {
     autoRotate: boolean;
     palette: PaletteKey;
     singleColor: string;
+    trajectory: TrajectoryMode;
 }
 
 interface ParameterFile {
@@ -33,6 +35,7 @@ interface ParameterFile {
 export const DEFAULT_DT = 0.005;
 export const DEFAULT_PARTICLE_COUNT = 8;
 export const DEFAULT_TAIL = 1500;
+export const DEFAULT_TRAJECTORY: TrajectoryMode = 'lines';
 
 export function isFiniteNumber(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
@@ -55,6 +58,10 @@ export function isAttractorKey(value: unknown): value is AttractorKey {
         && (ATTRACTOR_KEYS as readonly string[]).includes(value);
 }
 
+export function isTrajectoryMode(value: unknown): value is TrajectoryMode {
+    return value === 'lines' || value === 'points';
+}
+
 export function createDefaultParameters(): ViewerParameters {
     const attractorParameters = Object.fromEntries(
         ATTRACTOR_KEYS.map((key) => [
@@ -72,6 +79,7 @@ export function createDefaultParameters(): ViewerParameters {
         autoRotate: false,
         palette: DEFAULT_PALETTE,
         singleColor: DEFAULT_SINGLE_COLOR,
+        trajectory: DEFAULT_TRAJECTORY,
     };
 }
 
@@ -127,6 +135,11 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
         singleColor: isSingleColor(stored.singleColor)
             ? stored.singleColor
             : defaults.singleColor,
+        trajectory: isTrajectoryMode(stored.trajectory)
+            ? stored.trajectory
+            : isTrajectoryMode(stored.trajectoryMode)
+                ? stored.trajectoryMode
+                : defaults.trajectory,
     };
 }
 
@@ -157,6 +170,12 @@ function isValidParameters(value: unknown): value is ViewerParameters {
         || typeof value.autoRotate !== 'boolean'
         || ('palette' in value && !isPaletteKey(value.palette))
         || ('singleColor' in value && !isSingleColor(value.singleColor))
+        || ('trajectory' in value && !isTrajectoryMode(value.trajectory))
+        || (
+            !('trajectory' in value)
+            && 'trajectoryMode' in value
+            && !isTrajectoryMode(value.trajectoryMode)
+        )
         || !isRecord(value.attractorParameters)
     ) {
         return false;

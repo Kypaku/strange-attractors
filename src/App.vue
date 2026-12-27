@@ -1,41 +1,33 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { ATTRACTOR_KEYS } from './attractors';
-import type { AttractorKey } from './attractors';
+import { ATTRACTOR_KEYS, type AttractorKey } from './attractors';
 import ControlPanel from './components/ControlPanel.vue';
 import { useSettings } from './composables/useSettings';
 import { t } from './i18n';
 import { downloadParameters } from './parameterFiles';
 import type { PaletteKey } from './palettes';
 import { loadParameters, saveParameters } from './parameterStorage';
-import { createDefaultParameters } from './parameters';
-import type {
-    AttractorParameterValues,
-    ViewerParameters,
+import {
+    createDefaultParameters,
+    type AttractorParameterValues,
+    type TrajectoryMode,
+    type ViewerParameters,
 } from './parameters';
 import { AttractorSimulation } from './simulation';
 
-const {
-    settings,
-    setAutostart,
-    setLanguage,
-    setFrameRateLimit,
-} = useSettings();
+const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
 const initialParameters = loadParameters();
 const sceneHost = ref<HTMLElement | null>(null);
 const attractor = ref<AttractorKey>(initialParameters.attractor);
-const attractorParameters = reactive<AttractorParameterValues>(
-    initialParameters.attractorParameters,
-);
+const attractorParameters = reactive<AttractorParameterValues>(initialParameters.attractorParameters);
 const parameters = computed(() => attractorParameters[attractor.value]);
 const dt = ref(initialParameters.dt);
 const particleCount = ref(initialParameters.particleCount);
 const tail = ref(initialParameters.tail);
 const autoRotate = ref(initialParameters.autoRotate);
-const palette = ref<PaletteKey>(initialParameters.palette);
-const singleColor = ref(initialParameters.singleColor);
-const paused = ref(!settings.autostart);
-const hasStarted = ref(settings.autostart);
+const palette = ref<PaletteKey>(initialParameters.palette); const singleColor = ref(initialParameters.singleColor);
+const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
+const paused = ref(!settings.autostart); const hasStarted = ref(settings.autostart);
 const fps = ref('');
 
 let simulation: AttractorSimulation | null = null;
@@ -54,6 +46,7 @@ onMounted(() => {
         autoRotate: autoRotate.value,
         palette: palette.value,
         singleColor: singleColor.value,
+        trajectory: trajectory.value,
         frameRateLimit: settings.frameRateLimit,
         onFps: (value) => {
             fps.value = value;
@@ -73,9 +66,7 @@ onBeforeUnmount(() => {
 });
 
 function parameterSnapshot(): ViewerParameters {
-    const values = Object.fromEntries(
-        ATTRACTOR_KEYS.map((key) => [key, { ...attractorParameters[key] }]),
-    ) as AttractorParameterValues;
+    const values = Object.fromEntries(ATTRACTOR_KEYS.map((key) => [key, { ...attractorParameters[key] }])) as AttractorParameterValues;
     return {
         attractor: attractor.value,
         attractorParameters: values,
@@ -85,6 +76,7 @@ function parameterSnapshot(): ViewerParameters {
         autoRotate: autoRotate.value,
         palette: palette.value,
         singleColor: singleColor.value,
+        trajectory: trajectory.value,
     };
 }
 
@@ -105,6 +97,7 @@ function applyParameters(
         autoRotate: value.autoRotate,
         palette: value.palette,
         singleColor: value.singleColor,
+        trajectory: value.trajectory,
     });
     if (!applied) {
         onResult?.(false);
@@ -121,6 +114,7 @@ function applyParameters(
     autoRotate.value = value.autoRotate;
     palette.value = value.palette;
     singleColor.value = value.singleColor;
+    trajectory.value = value.trajectory;
     persistParameters();
     onResult?.(true);
 }
@@ -180,6 +174,12 @@ function updateSingleColor(value: string): void {
     persistParameters();
 }
 
+function updateTrajectory(value: TrajectoryMode): void {
+    trajectory.value = value;
+    simulation?.setTrajectory(value);
+    persistParameters();
+}
+
 function saveParameterFile(): void {
     downloadParameters(parameterSnapshot());
 }
@@ -212,6 +212,7 @@ function reset(): void {
         :auto-rotate="autoRotate"
         :palette="palette"
         :single-color="singleColor"
+        :trajectory="trajectory"
         :paused="paused"
         :has-started="hasStarted"
         :autostart="settings.autostart"
@@ -225,6 +226,7 @@ function reset(): void {
         @update:auto-rotate="updateAutoRotate"
         @update:palette="updatePalette"
         @update:single-color="updateSingleColor"
+        @update:trajectory="updateTrajectory"
         @save-parameters="saveParameterFile"
         @load-parameters="applyParameters"
         @restore-parameters="restoreParameters"

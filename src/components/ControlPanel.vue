@@ -15,9 +15,10 @@ import {
     isPositiveDt,
     isTailLength,
 } from '../parameters';
-import type { ViewerParameters } from '../parameters';
+import type { TrajectoryMode, ViewerParameters } from '../parameters';
 import SettingsDialog from './SettingsDialog.vue';
 import SliderControl from './SliderControl.vue';
+import TrajectoryControl from './TrajectoryControl.vue';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -28,6 +29,7 @@ const props = defineProps<{
     autoRotate: boolean;
     palette: PaletteKey;
     singleColor: string;
+    trajectory: TrajectoryMode;
     paused: boolean;
     hasStarted: boolean;
     autostart: boolean;
@@ -44,6 +46,7 @@ const emit = defineEmits<{
     'update:autoRotate': [value: boolean];
     'update:palette': [value: PaletteKey];
     'update:singleColor': [value: string];
+    'update:trajectory': [value: TrajectoryMode];
     saveParameters: [];
     loadParameters: [
         value: ViewerParameters,
@@ -149,6 +152,11 @@ const previewColors = computed(() => {
                 @input="emit('update:singleColor', inputSingleColor($event))"
             >
         </div>
+
+        <TrajectoryControl
+            :model-value="trajectory"
+            @update:model-value="emit('update:trajectory', $event)"
+        />
 
         <SliderControl
             id="dt"
