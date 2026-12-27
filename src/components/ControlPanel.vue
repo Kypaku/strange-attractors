@@ -12,7 +12,7 @@ const props = defineProps<{
     particleCount: number;
     tail: number;
     paused: boolean;
-    started: boolean;
+    hasStarted: boolean;
     autostart: boolean;
 }>();
 
@@ -142,7 +142,7 @@ function inputAttractor(event: Event): AttractorKey {
 
         <div class="btns">
             <button id="pause" @click="emit('togglePause')">
-                {{ t(!started ? 'Start' : paused ? 'Resume' : 'Pause') }}
+                {{ t(!hasStarted ? 'Start' : paused ? 'Resume' : 'Pause') }}
             </button>
             <button id="reset" @click="emit('reset')">{{ t('Reset') }}</button>
         </div>
