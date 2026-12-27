@@ -20,6 +20,11 @@ export default tseslint.config(
             '@stylistic/quotes': ['error', 'single', { avoidEscape: true }],
             '@stylistic/no-trailing-spaces': 'error',
             '@stylistic/eol-last': ['error', 'always'],
+            'max-lines': ['error', {
+                max: 500,
+                skipBlankLines: false,
+                skipComments: false,
+            }],
         },
     },
     {
@@ -37,7 +42,11 @@ export default tseslint.config(
         },
         rules: {
             'vue/html-indent': ['error', 4],
-            'max-lines': ['error', { max: 220, skipBlankLines: true, skipComments: true }],
+            'max-lines': ['error', {
+                max: 220,
+                skipBlankLines: true,
+                skipComments: true,
+            }],
         },
     },
 );
