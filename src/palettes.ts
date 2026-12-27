@@ -51,6 +51,26 @@ export const PALETTES: Readonly<Record<PaletteKey, PaletteDefinition>> = {
 };
 
 const GOLDEN_RATIO_FRACTION = 0.6180339887;
+const OCEAN_COLORS = [
+    [0.59, 0.94, 0.5],
+    [0.54, 0.86, 0.68],
+    [0.66, 0.88, 0.56],
+    [0.49, 0.84, 0.58],
+    [0.57, 0.92, 0.76],
+    [0.46, 0.86, 0.48],
+    [0.63, 0.9, 0.62],
+    [0.51, 0.92, 0.38],
+] as const;
+const FOREST_COLORS = [
+    [0.46, 0.82, 0.28],
+    [0.34, 0.72, 0.56],
+    [0.21, 0.88, 0.57],
+    [0.17, 0.9, 0.84],
+    [0.41, 0.7, 0.42],
+    [0.26, 0.8, 0.65],
+    [0.16, 0.86, 0.72],
+    [0.32, 0.72, 0.44],
+] as const;
 
 function hueFraction(index: number): number {
     const value = index * GOLDEN_RATIO_FRACTION;
@@ -115,18 +135,18 @@ export function paletteColor(
                 0.92,
                 0.46 + (particleIndex % 2) * 0.12,
             );
-        case 'ocean':
-            return hslToRgb(
-                0.52 + sequence * 0.17,
-                0.9,
-                0.52 + (particleIndex % 3) * 0.055,
-            );
-        case 'forest':
-            return hslToRgb(
-                0.23 + sequence * 0.12,
-                0.82,
-                0.5 + (particleIndex % 3) * 0.07,
-            );
+        case 'ocean': {
+            const [hue, saturation, lightness] = OCEAN_COLORS[
+                particleIndex % OCEAN_COLORS.length
+            ];
+            return hslToRgb(hue, saturation, lightness);
+        }
+        case 'forest': {
+            const [hue, saturation, lightness] = FOREST_COLORS[
+                particleIndex % FOREST_COLORS.length
+            ];
+            return hslToRgb(hue, saturation, lightness);
+        }
         case 'neon': {
             const hues = [0.92, 0.76, 0.52, 0.24];
             return hslToRgb(
