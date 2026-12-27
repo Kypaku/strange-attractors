@@ -28,6 +28,7 @@ const props = defineProps<{
     hasStarted: boolean;
     autostart: boolean;
     language: LanguagePreference;
+    frameRateLimit: number;
 }>();
 
 const emit = defineEmits<{
@@ -45,6 +46,7 @@ const emit = defineEmits<{
     restoreParameters: [];
     'update:autostart': [value: boolean];
     'update:language': [value: LanguagePreference];
+    'update:frameRateLimit': [value: number];
     togglePause: [];
     reset: [];
 }>();
@@ -150,6 +152,7 @@ function inputAttractor(event: Event): AttractorKey {
         <SettingsDialog
             :autostart="autostart"
             :language="language"
+            :frame-rate-limit="frameRateLimit"
             @update:autostart="emit('update:autostart', $event)"
             @update:language="emit('update:language', $event)"
             @save-parameters="emit('saveParameters')"
@@ -158,6 +161,7 @@ function inputAttractor(event: Event): AttractorKey {
                 onResult,
             ) => emit('loadParameters', value, onResult)"
             @restore-parameters="emit('restoreParameters')"
+            @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
         />
 
         <div id="eq">

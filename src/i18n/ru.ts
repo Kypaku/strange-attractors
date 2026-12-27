@@ -25,6 +25,9 @@ const ru: Record<string, string> = {
     'Restore defaults': 'Восстановить значения',
     'The parameter file is invalid and was not loaded.':
         'Файл параметров недействителен и не был загружен.',
+    'Frame rate limit (FPS)': 'Ограничение частоты кадров (FPS)',
+    'The browser cannot draw more frames than the display shows.':
+        'Браузер не может рисовать больше кадров, чем показывает дисплей.',
     'LMB — rotate · scroll — zoom · RMB — pan · “Reset” fits the attractor in view':
         'ЛКМ — вращение · колесо — масштаб · ПКМ — панорама · «Сброс» вписывает аттрактор в кадр',
     'Lorenz': 'Лоренц',

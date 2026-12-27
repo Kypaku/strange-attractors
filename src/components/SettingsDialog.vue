@@ -4,10 +4,12 @@ import { t } from '../i18n';
 import type { LanguagePreference } from '../i18n';
 import { readParametersFile } from '../parameterFiles';
 import type { ViewerParameters } from '../parameters';
+import SliderControl from './SliderControl.vue';
 
 defineProps<{
     autostart: boolean;
     language: LanguagePreference;
+    frameRateLimit: number;
 }>();
 
 const emit = defineEmits<{
@@ -19,6 +21,7 @@ const emit = defineEmits<{
         onResult: (success: boolean) => void,
     ];
     restoreParameters: [];
+    'update:frameRateLimit': [value: number];
 }>();
 
 const settingsButton = ref<HTMLButtonElement | null>(null);
@@ -111,6 +114,9 @@ function restoreParameters(): void {
     parameterError.value = false;
     emit('restoreParameters');
 }
+
+const frameRate = (value: number): boolean =>
+    Number.isInteger(value) && value >= 1;
 </script>
 
 <template>
@@ -151,6 +157,24 @@ function restoreParameters(): void {
                 <option value="en">English</option>
                 <option value="ru">Русский</option>
             </select>
+        </div>
+
+        <div class="settings-frame-rate">
+            <SliderControl
+                id="frame-rate-limit"
+                :label="t('Frame rate limit (FPS)')"
+                :model-value="frameRateLimit"
+                :min="10"
+                :max="240"
+                :step="1"
+                :default-value="60"
+                integer
+                :is-valid="frameRate"
+                @update:model-value="emit('update:frameRateLimit', $event)"
+            />
+            <span class="settings-option__hint">
+                {{ t('The browser cannot draw more frames than the display shows.') }}
+            </span>
         </div>
 
         <label class="settings-option">

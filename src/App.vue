@@ -14,7 +14,12 @@ import type {
 } from './parameters';
 import { AttractorSimulation } from './simulation';
 
-const { settings, setAutostart, setLanguage } = useSettings();
+const {
+    settings,
+    setAutostart,
+    setLanguage,
+    setFrameRateLimit,
+} = useSettings();
 const initialParameters = loadParameters();
 const sceneHost = ref<HTMLElement | null>(null);
 const attractor = ref<AttractorKey>(initialParameters.attractor);
@@ -44,6 +49,7 @@ onMounted(() => {
         tail: tail.value,
         paused: paused.value,
         autoRotate: autoRotate.value,
+        frameRateLimit: settings.frameRateLimit,
         onFps: (value) => {
             fps.value = value;
         },
@@ -106,6 +112,11 @@ function applyParameters(
     autoRotate.value = value.autoRotate;
     persistParameters();
     onResult?.(true);
+}
+
+function updateFrameRateLimit(value: number): void {
+    setFrameRateLimit(value);
+    simulation?.setFrameRateLimit(value);
 }
 
 function updateAttractor(value: AttractorKey): void {
@@ -180,6 +191,7 @@ function reset(): void {
         :has-started="hasStarted"
         :autostart="settings.autostart"
         :language="settings.language"
+        :frame-rate-limit="settings.frameRateLimit"
         @update:attractor="updateAttractor"
         @update:parameter="updateParameter"
         @update:dt="updateDt"
@@ -191,6 +203,7 @@ function reset(): void {
         @restore-parameters="restoreParameters"
         @update:autostart="setAutostart"
         @update:language="setLanguage"
+        @update:frame-rate-limit="updateFrameRateLimit"
         @toggle-pause="togglePause"
         @reset="reset"
     />

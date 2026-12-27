@@ -6,11 +6,13 @@ const STORAGE_KEY = 'strange-attractors:settings';
 const DEFAULT_SETTINGS = {
     autostart: true,
     language: 'auto' as const,
+    frameRateLimit: 60,
 };
 
 interface Settings {
     autostart: boolean;
     language: LanguagePreference;
+    frameRateLimit: number;
 }
 
 function loadSettings(): Settings {
@@ -25,7 +27,8 @@ function loadSettings(): Settings {
             return { ...DEFAULT_SETTINGS };
         }
 
-        const { autostart, language } = value as Record<string, unknown>;
+        const { autostart, language, frameRateLimit } =
+            value as Record<string, unknown>;
         return {
             autostart:
                 typeof autostart === 'boolean'
@@ -35,6 +38,12 @@ function loadSettings(): Settings {
                 language === 'en' || language === 'ru' || language === 'auto'
                     ? language
                     : DEFAULT_SETTINGS.language,
+            frameRateLimit:
+                typeof frameRateLimit === 'number'
+                && Number.isInteger(frameRateLimit)
+                && frameRateLimit >= 1
+                    ? frameRateLimit
+                    : DEFAULT_SETTINGS.frameRateLimit,
         };
     } catch {
         return { ...DEFAULT_SETTINGS };
@@ -45,6 +54,7 @@ export function useSettings(): {
     settings: Readonly<Settings>;
     setAutostart: (value: boolean) => void;
     setLanguage: (value: LanguagePreference) => void;
+    setFrameRateLimit: (value: number) => void;
 } {
     const settings = reactive<Settings>(loadSettings());
     setLanguagePreference(settings.language);
@@ -68,9 +78,15 @@ export function useSettings(): {
         persist();
     }
 
+    function setFrameRateLimit(value: number): void {
+        settings.frameRateLimit = value;
+        persist();
+    }
+
     return {
         settings: readonly(settings),
         setAutostart,
         setLanguage,
+        setFrameRateLimit,
     };
 }
