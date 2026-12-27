@@ -3,8 +3,10 @@ import { onBeforeUnmount, onMounted, ref, shallowReactive } from 'vue';
 import { ATTRACTORS } from './attractors';
 import type { AttractorKey } from './attractors';
 import ControlPanel from './components/ControlPanel.vue';
+import { useSettings } from './composables/useSettings';
 import { AttractorSimulation } from './simulation';
 
+const { settings, setAutostart } = useSettings();
 const sceneHost = ref<HTMLElement | null>(null);
 const attractor = ref<AttractorKey>('lorenz');
 const parameters = shallowReactive<Record<string, number>>({
@@ -13,7 +15,7 @@ const parameters = shallowReactive<Record<string, number>>({
 const dt = ref(0.005);
 const particleCount = ref(8);
 const tail = ref(1500);
-const paused = ref(false);
+const paused = ref(!settings.autostart);
 const fps = ref('');
 
 let simulation: AttractorSimulation | null = null;
@@ -27,6 +29,7 @@ onMounted(() => {
         dt: dt.value,
         count: particleCount.value,
         tail: tail.value,
+        paused: paused.value,
         onFps: (value) => {
             fps.value = value;
         },
@@ -94,12 +97,14 @@ function reset(): void {
         :particle-count="particleCount"
         :tail="tail"
         :paused="paused"
+        :autostart="settings.autostart"
         @update:attractor="updateAttractor"
         @update:parameter="updateParameter"
         @update:dt="updateDt"
         @update:particle-count="updateParticleCount"
         @update:tail="updateTail"
         @update:auto-rotate="updateAutoRotate"
+        @update:autostart="setAutostart"
         @toggle-pause="togglePause"
         @reset="reset"
     />

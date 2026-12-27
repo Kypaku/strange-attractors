@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import { ATTRACTOR_KEYS, ATTRACTORS } from '../attractors';
 import type { AttractorKey } from '../attractors';
+import SettingsDialog from './SettingsDialog.vue';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -10,6 +11,7 @@ const props = defineProps<{
     particleCount: number;
     tail: number;
     paused: boolean;
+    autostart: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -19,6 +21,7 @@ const emit = defineEmits<{
     'update:particleCount': [value: number];
     'update:tail': [value: number];
     'update:autoRotate': [value: boolean];
+    'update:autostart': [value: boolean];
     togglePause: [];
     reset: [];
 }>();
@@ -141,6 +144,11 @@ function inputAttractor(event: Event): AttractorKey {
             </button>
             <button id="reset" @click="emit('reset')">Сброс</button>
         </div>
+
+        <SettingsDialog
+            :autostart="autostart"
+            @update:autostart="emit('update:autostart', $event)"
+        />
 
         <div id="eq">
             <span class="nm">{{ definition.name }}</span>

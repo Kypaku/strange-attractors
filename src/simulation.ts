@@ -34,6 +34,7 @@ export interface SimulationOptions {
     dt: number;
     count: number;
     tail: number;
+    paused: boolean;
     onFps: (fps: string) => void;
 }
 
@@ -65,7 +66,7 @@ export class AttractorSimulation {
             dt: options.dt,
             count: options.count,
             tail: options.tail,
-            paused: false,
+            paused: options.paused,
         };
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -341,7 +342,11 @@ export class AttractorSimulation {
             particle.start[2] = state[2] + 0.6 * index * SEPARATION;
             this.seed(particle);
             particle.line.visible = index < this.state.count;
+            this.headPosition[index * 3] = particle.state[0];
+            this.headPosition[index * 3 + 1] = particle.state[1];
+            this.headPosition[index * 3 + 2] = particle.state[2];
         }
+        this.headPositionAttribute.needsUpdate = true;
         this.headGeometry.setDrawRange(0, this.state.count);
     }
 

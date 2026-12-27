@@ -1,0 +1,107 @@
+<script setup lang="ts">
+import { nextTick, ref } from 'vue';
+
+defineProps<{
+    autostart: boolean;
+}>();
+
+const emit = defineEmits<{
+    'update:autostart': [value: boolean];
+}>();
+
+const settingsButton = ref<HTMLButtonElement | null>(null);
+const dialog = ref<HTMLDialogElement | null>(null);
+const autostartInput = ref<HTMLInputElement | null>(null);
+let pointerStartedOnBackdrop = false;
+
+function isBackdrop(event: MouseEvent | PointerEvent): boolean {
+    const element = dialog.value;
+    if (!element) {
+        return false;
+    }
+    const rect = element.getBoundingClientRect();
+    return (
+        event.clientX < rect.left
+        || event.clientX > rect.right
+        || event.clientY < rect.top
+        || event.clientY > rect.bottom
+    );
+}
+
+async function openDialog(): Promise<void> {
+    dialog.value?.showModal();
+    await nextTick();
+    autostartInput.value?.focus();
+}
+
+function closeDialog(): void {
+    dialog.value?.close();
+}
+
+function restoreFocus(): void {
+    settingsButton.value?.focus();
+}
+
+function onPointerDown(event: PointerEvent): void {
+    pointerStartedOnBackdrop = isBackdrop(event);
+}
+
+function onClick(event: MouseEvent): void {
+    if (pointerStartedOnBackdrop && isBackdrop(event)) {
+        closeDialog();
+    }
+    pointerStartedOnBackdrop = false;
+}
+
+function updateAutostart(event: Event): void {
+    emit('update:autostart', (event.target as HTMLInputElement).checked);
+}
+</script>
+
+<template>
+    <button
+        ref="settingsButton"
+        class="settings-button"
+        type="button"
+        aria-haspopup="dialog"
+        @click="openDialog"
+    >
+        Настройки
+    </button>
+
+    <dialog
+        ref="dialog"
+        class="settings-dialog"
+        aria-labelledby="settings-title"
+        @pointerdown="onPointerDown"
+        @click="onClick"
+        @close="restoreFocus"
+    >
+        <div class="settings-dialog__header">
+            <h2 id="settings-title">Настройки</h2>
+            <button
+                class="settings-dialog__close"
+                type="button"
+                aria-label="Закрыть настройки"
+                @click="closeDialog"
+            >
+                ×
+            </button>
+        </div>
+
+        <label class="settings-option">
+            <span class="settings-option__control">
+                <input
+                    ref="autostartInput"
+                    type="checkbox"
+                    :checked="autostart"
+                    @change="updateAutostart"
+                >
+                <span>Автостарт</span>
+            </span>
+            <span class="settings-option__hint">
+                Запускает симуляцию автоматически при следующем открытии страницы.
+            </span>
+        </label>
+    </dialog>
+</template>
