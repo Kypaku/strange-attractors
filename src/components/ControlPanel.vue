@@ -5,6 +5,7 @@ import type { AttractorKey } from '../attractors';
 import { t } from '../i18n';
 import type { LanguagePreference } from '../i18n';
 import SettingsDialog from './SettingsDialog.vue';
+import SliderControl from './SliderControl.vue';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -33,22 +34,10 @@ const emit = defineEmits<{
 
 const definition = computed(() => ATTRACTORS[props.attractor]);
 
-function format(value: number): string {
-    const absolute = Math.abs(value);
-    return absolute >= 100
-        ? value.toFixed(0)
-        : absolute >= 10
-            ? value.toFixed(1)
-            : absolute >= 1
-                ? value.toFixed(2)
-                : absolute >= 0.01
-                    ? value.toFixed(3)
-                    : value.toFixed(4);
-}
-
-function inputValue(event: Event): number {
-    return Number((event.target as HTMLInputElement).value);
-}
+const finite = (value: number): boolean => Number.isFinite(value);
+const positive = (value: number): boolean => finite(value) && value > 0;
+const particles = (value: number): boolean => Number.isInteger(value) && value >= 1;
+const tailLength = (value: number): boolean => Number.isInteger(value) && value >= 2;
 
 function inputAttractor(event: Event): AttractorKey {
     return (event.target as HTMLSelectElement).value as AttractorKey;
@@ -75,64 +64,59 @@ function inputAttractor(event: Event): AttractorKey {
 
         <div class="sec">{{ t('Parameters') }}</div>
         <div id="params">
-            <template v-for="parameter in definition.spec" :key="parameter.key">
-                <div class="lv">
-                    <span>{{ parameter.label }}</span>
-                    <b>{{ format(parameters[parameter.key]) }}</b>
-                </div>
-                <input
-                    type="range"
-                    :min="parameter.min"
-                    :max="parameter.max"
-                    :step="parameter.step"
-                    :value="parameters[parameter.key]"
-                    @input="emit('update:parameter', parameter.key, inputValue($event))"
-                >
-            </template>
+            <SliderControl
+                v-for="parameter in definition.spec"
+                :id="`parameter-${parameter.key}`"
+                :key="parameter.key"
+                :label="parameter.label"
+                :model-value="parameters[parameter.key]"
+                :min="parameter.min"
+                :max="parameter.max"
+                :step="parameter.step"
+                :default-value="parameter.defaultValue"
+                :is-valid="finite"
+                @update:model-value="emit('update:parameter', parameter.key, $event)"
+            />
         </div>
 
         <div class="sec">{{ t('Simulation') }}</div>
-        <div class="lv">
-            <span>{{ t('Integration step dt') }}</span>
-            <b>{{ format(dt) }}</b>
-        </div>
-        <input
+        <SliderControl
             id="dt"
-            type="range"
-            min="0.001"
-            max="0.02"
-            step="0.0005"
-            :value="dt"
-            @input="emit('update:dt', inputValue($event))"
-        >
+            :label="t('Integration step dt')"
+            :model-value="dt"
+            :min="0.001"
+            :max="0.02"
+            :step="0.0005"
+            :default-value="0.005"
+            :is-valid="positive"
+            @update:model-value="emit('update:dt', $event)"
+        />
 
-        <div class="lv">
-            <span>{{ t('Particles') }}</span>
-            <b>{{ particleCount }}</b>
-        </div>
-        <input
+        <SliderControl
             id="n"
-            type="range"
-            min="1"
-            max="20"
-            step="1"
-            :value="particleCount"
-            @input="emit('update:particleCount', inputValue($event))"
-        >
+            :label="t('Particles')"
+            :model-value="particleCount"
+            :min="1"
+            :max="20"
+            :step="1"
+            :default-value="8"
+            integer
+            :is-valid="particles"
+            @update:model-value="emit('update:particleCount', $event)"
+        />
 
-        <div class="lv">
-            <span>{{ t('Tail length (points)') }}</span>
-            <b>{{ tail }}</b>
-        </div>
-        <input
+        <SliderControl
             id="tail"
-            type="range"
-            min="100"
-            max="4000"
-            step="50"
-            :value="tail"
-            @input="emit('update:tail', inputValue($event))"
-        >
+            :label="t('Tail length (points)')"
+            :model-value="tail"
+            :min="100"
+            :max="4000"
+            :step="50"
+            :default-value="1500"
+            integer
+            :is-valid="tailLength"
+            @update:model-value="emit('update:tail', $event)"
+        />
 
         <label class="chk">
             <input

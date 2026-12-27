@@ -66,13 +66,15 @@ function updateDt(value: number): void {
 }
 
 function updateParticleCount(value: number): void {
-    particleCount.value = value;
-    simulation?.setParticleCount(value);
+    if (!simulation || simulation.setParticleCount(value)) {
+        particleCount.value = value;
+    }
 }
 
 function updateTail(value: number): void {
-    tail.value = value;
-    simulation?.setTail(value);
+    if (!simulation || simulation.setTail(value)) {
+        tail.value = value;
+    }
 }
 
 function updateAutoRotate(value: boolean): void {

@@ -5,8 +5,8 @@ import type { AttractorDefinition, AttractorKey } from './attractors';
 import { copyState, isStateValid, rk4 } from './math';
 import type { Vector3Tuple } from './math';
 
-const MAX_PARTICLES = 20;
-const MAX_TAIL = 4000;
+const INITIAL_PARTICLE_CAPACITY = 20;
+const INITIAL_TAIL_CAPACITY = 4000;
 const SUBSTEPS = 3;
 const SEPARATION = 0.004;
 
@@ -29,6 +29,12 @@ interface SimulationState {
     paused: boolean;
 }
 
+interface HeadBuffers {
+    position: Float32Array;
+    attribute: THREE.BufferAttribute;
+    geometry: THREE.BufferGeometry;
+}
+
 export interface SimulationOptions {
     attractor: AttractorKey;
     dt: number;
@@ -48,9 +54,10 @@ export class AttractorSimulation {
     private readonly lineMaterial: THREE.LineBasicMaterial;
     private readonly headMaterial: THREE.PointsMaterial;
     private readonly particles: Particle[] = [];
-    private readonly headPosition = new Float32Array(MAX_PARTICLES * 3);
-    private readonly headPositionAttribute: THREE.BufferAttribute;
-    private readonly headGeometry: THREE.BufferGeometry;
+    private readonly headPoints: THREE.Points;
+    private headPosition: Float32Array;
+    private headPositionAttribute: THREE.BufferAttribute;
+    private headGeometry: THREE.BufferGeometry;
     private readonly clock = new THREE.Clock();
     private readonly resizeObserver: ResizeObserver;
     private readonly state: SimulationState;
@@ -63,6 +70,8 @@ export class AttractorSimulation {
     private viewportLeft = -1;
     private viewportWidth = -1;
     private viewportHeight = -1;
+    private particleCapacity = INITIAL_PARTICLE_CAPACITY;
+    private tailCapacity = INITIAL_TAIL_CAPACITY;
 
     constructor(host: HTMLElement, options: SimulationOptions) {
         this.host = host;
@@ -101,50 +110,17 @@ export class AttractorSimulation {
             blending: THREE.AdditiveBlending,
             depthWrite: false,
         });
-        for (let index = 0; index < MAX_PARTICLES; index++) {
-            const position = new Float32Array(MAX_TAIL * 3);
-            const colorValues = new Float32Array(MAX_TAIL * 3);
-            const geometry = new THREE.BufferGeometry();
-            const positionAttribute = new THREE.BufferAttribute(position, 3);
-            positionAttribute.setUsage(THREE.DynamicDrawUsage);
-            geometry.setAttribute('position', positionAttribute);
-            geometry.setAttribute('color', new THREE.BufferAttribute(colorValues, 3));
-            geometry.setDrawRange(0, 0);
-
-            const line = new THREE.Line(geometry, this.lineMaterial);
-            line.frustumCulled = false;
-            this.scene.add(line);
-            const color = new THREE.Color().setHSL(
-                (index * 0.6180339887) % 1,
-                0.85,
-                0.62,
-                THREE.SRGBColorSpace,
-            );
-            this.particles.push({
-                geometry,
-                position,
-                positionAttribute,
-                color,
-                line,
-                start: [0, 0, 0],
-                state: [0, 0, 0],
-                count: 0,
-            });
+        for (let index = 0; index < this.particleCapacity; index++) {
+            const particle = this.createParticle(index, this.tailCapacity);
+            this.particles.push(particle);
+            this.scene.add(particle.line);
         }
 
         // Головки частиц
-        const headColor = new Float32Array(MAX_PARTICLES * 3);
-        for (let index = 0; index < MAX_PARTICLES; index++) {
-            const color = this.particles[index].color;
-            headColor[index * 3] = color.r;
-            headColor[index * 3 + 1] = color.g;
-            headColor[index * 3 + 2] = color.b;
-        }
-        this.headGeometry = new THREE.BufferGeometry();
-        this.headPositionAttribute = new THREE.BufferAttribute(this.headPosition, 3);
-        this.headPositionAttribute.setUsage(THREE.DynamicDrawUsage);
-        this.headGeometry.setAttribute('position', this.headPositionAttribute);
-        this.headGeometry.setAttribute('color', new THREE.BufferAttribute(headColor, 3));
+        const head = this.createHeadBuffers(this.particles);
+        this.headPosition = head.position;
+        this.headPositionAttribute = head.attribute;
+        this.headGeometry = head.geometry;
         this.headGeometry.setDrawRange(0, this.state.count);
 
         this.headMaterial = new THREE.PointsMaterial({
@@ -155,9 +131,9 @@ export class AttractorSimulation {
             blending: THREE.AdditiveBlending,
             depthWrite: false,
         });
-        const heads = new THREE.Points(this.headGeometry, this.headMaterial);
-        heads.frustumCulled = false;
-        this.scene.add(heads);
+        this.headPoints = new THREE.Points(this.headGeometry, this.headMaterial);
+        this.headPoints.frustumCulled = false;
+        this.scene.add(this.headPoints);
 
         this.resizeObserver = new ResizeObserver(this.requestResize);
         if (this.panel) {
@@ -184,21 +160,41 @@ export class AttractorSimulation {
         this.state.dt = value;
     }
 
-    setParticleCount(value: number): void {
+    setParticleCount(value: number): boolean {
         const previous = this.state.count;
+        const needsColors = value > this.particleCapacity;
+        if (!this.growBuffers(value, this.state.tail)) {
+            return false;
+        }
         this.state.count = value;
-        for (let index = 0; index < MAX_PARTICLES; index++) {
+        for (let index = 0; index < this.particles.length; index++) {
             this.particles[index].line.visible = index < value;
         }
         for (let index = previous; index < value; index++) {
-            this.seed(this.particles[index]);
+            const particle = this.particles[index];
+            const origin = this.particles[0].start;
+            particle.start[0] = origin[0] + 0.8 * index * SEPARATION;
+            particle.start[1] = origin[1] + index * SEPARATION;
+            particle.start[2] = origin[2] + 0.6 * index * SEPARATION;
+            this.seed(particle);
+            this.headPosition[index * 3] = particle.state[0];
+            this.headPosition[index * 3 + 1] = particle.state[1];
+            this.headPosition[index * 3 + 2] = particle.state[2];
         }
+        if (needsColors) {
+            this.updateColors();
+        }
+        this.headPositionAttribute.needsUpdate = true;
         this.headGeometry.setDrawRange(0, value);
+        return true;
     }
 
-    setTail(value: number): void {
+    setTail(value: number): boolean {
+        if (!this.growBuffers(this.state.count, value)) {
+            return false;
+        }
         this.state.tail = value;
-        for (let index = 0; index < MAX_PARTICLES; index++) {
+        for (let index = 0; index < this.particles.length; index++) {
             const particle = this.particles[index];
             if (particle.count > value) {
                 particle.position.copyWithin(
@@ -211,6 +207,7 @@ export class AttractorSimulation {
             }
         }
         this.updateColors();
+        return true;
     }
 
     setAutoRotate(value: boolean): void {
@@ -250,6 +247,111 @@ export class AttractorSimulation {
         copyState(particle.state, particle.start);
         particle.count = 0;
         particle.geometry.setDrawRange(0, 0);
+    }
+
+    private createParticle(
+        index: number,
+        capacity: number,
+        source?: Particle,
+    ): Particle {
+        const position = new Float32Array(capacity * 3);
+        const colorValues = new Float32Array(capacity * 3);
+        const geometry = new THREE.BufferGeometry();
+        const positionAttribute = new THREE.BufferAttribute(position, 3);
+        positionAttribute.setUsage(THREE.DynamicDrawUsage);
+        geometry.setAttribute('position', positionAttribute);
+        geometry.setAttribute('color', new THREE.BufferAttribute(colorValues, 3));
+        geometry.setDrawRange(0, 0);
+        const line = new THREE.Line(geometry, this.lineMaterial);
+        line.frustumCulled = false;
+        const color = new THREE.Color().setHSL(
+            (index * 0.6180339887) % 1,
+            0.85,
+            0.62,
+            THREE.SRGBColorSpace,
+        );
+        const particle: Particle = {
+            geometry,
+            position,
+            positionAttribute,
+            color,
+            line,
+            start: source ? [...source.start] : [0, 0, 0],
+            state: source ? [...source.state] : [0, 0, 0],
+            count: source?.count ?? 0,
+        };
+        if (source) {
+            position.set(source.position.subarray(0, particle.count * 3));
+            line.visible = source.line.visible;
+            geometry.setDrawRange(0, particle.count);
+        }
+        return particle;
+    }
+
+    private createHeadBuffers(particles: readonly Particle[]): HeadBuffers {
+        const position = new Float32Array(particles.length * 3);
+        const color = new Float32Array(particles.length * 3);
+        for (let index = 0; index < particles.length; index++) {
+            const particle = particles[index];
+            position[index * 3] = particle.state[0];
+            position[index * 3 + 1] = particle.state[1];
+            position[index * 3 + 2] = particle.state[2];
+            color[index * 3] = particle.color.r;
+            color[index * 3 + 1] = particle.color.g;
+            color[index * 3 + 2] = particle.color.b;
+        }
+        const geometry = new THREE.BufferGeometry();
+        const attribute = new THREE.BufferAttribute(position, 3);
+        attribute.setUsage(THREE.DynamicDrawUsage);
+        geometry.setAttribute('position', attribute);
+        geometry.setAttribute('color', new THREE.BufferAttribute(color, 3));
+        return { position, attribute, geometry };
+    }
+
+    private growBuffers(count: number, tail: number): boolean {
+        const nextParticleCapacity = Math.max(this.particleCapacity, count);
+        const nextTailCapacity = Math.max(this.tailCapacity, tail);
+        if (
+            nextParticleCapacity === this.particleCapacity &&
+            nextTailCapacity === this.tailCapacity
+        ) {
+            return true;
+        }
+
+        const nextParticles: Particle[] = [];
+        let nextHead: HeadBuffers | null = null;
+        try {
+            for (let index = 0; index < nextParticleCapacity; index++) {
+                nextParticles.push(
+                    this.createParticle(index, nextTailCapacity, this.particles[index]),
+                );
+            }
+            nextHead = this.createHeadBuffers(nextParticles);
+        } catch {
+            for (const particle of nextParticles) {
+                particle.geometry.dispose();
+            }
+            nextHead?.geometry.dispose();
+            return false;
+        }
+
+        for (const particle of this.particles) {
+            this.scene.remove(particle.line);
+            particle.geometry.dispose();
+        }
+        this.particles.length = 0;
+        for (const particle of nextParticles) {
+            this.particles.push(particle);
+            this.scene.add(particle.line);
+        }
+        this.headGeometry.dispose();
+        this.headPosition = nextHead.position;
+        this.headPositionAttribute = nextHead.attribute;
+        this.headGeometry = nextHead.geometry;
+        this.headPoints.geometry = nextHead.geometry;
+        this.particleCapacity = nextParticleCapacity;
+        this.tailCapacity = nextTailCapacity;
+        return true;
     }
 
     // Автоподбор центра и масштаба: пробная траектория -> проекция -> камера
@@ -432,7 +534,7 @@ export class AttractorSimulation {
     // Градиент вдоль хвоста: старые точки темнее, новые ярче
     private updateColors(): void {
         const tail = this.state.tail;
-        for (let index = 0; index < MAX_PARTICLES; index++) {
+        for (let index = 0; index < this.particles.length; index++) {
             const particle = this.particles[index];
             const color = particle.color;
             const values = particle.geometry.getAttribute('color');
@@ -468,7 +570,7 @@ export class AttractorSimulation {
             this.fitView(state, definition);
         }
 
-        for (let index = 0; index < MAX_PARTICLES; index++) {
+        for (let index = 0; index < this.particles.length; index++) {
             const particle = this.particles[index];
             particle.start[0] = state[0] + 0.8 * index * SEPARATION;
             particle.start[1] = state[1] + index * SEPARATION;
