@@ -1,0 +1,263 @@
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import type { AttractorDefinition, AttractorParameters } from './attractors';
+import { copyState, isStateValid, rk4 } from './math';
+import type { Vector3Tuple } from './math';
+
+const CONTROLS_DAMPING_FACTOR = 0.08;
+const CONTROLS_REFERENCE_FPS = 60;
+
+export class SimulationCamera {
+    readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
+    private readonly controls: OrbitControls;
+    private autoRotate = false;
+    private controlsActive = false;
+
+    constructor(canvas: HTMLCanvasElement) {
+        this.controls = new OrbitControls(this.camera, canvas);
+        this.controls.enableDamping = true;
+        this.controls.dampingFactor = CONTROLS_DAMPING_FACTOR;
+        this.controls.autoRotateSpeed = 1.5;
+        this.controls.addEventListener('start', this.onControlsStart);
+        this.controls.addEventListener('end', this.onControlsEnd);
+        this.controls.autoRotate = false;
+    }
+
+    setAutoRotate(value: boolean): void {
+        this.autoRotate = value;
+    }
+
+    resize(width: number, height: number): void {
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+    }
+
+    // Автоподбор центра и масштаба: пробная траектория -> проекция -> камера
+    fit(
+        start: Vector3Tuple,
+        definition: AttractorDefinition,
+        parameters: AttractorParameters,
+        dt: number,
+    ): void {
+        this.clearControlMomentum();
+        const sample: Vector3Tuple = [start[0], start[1], start[2]];
+        const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
+        const points = new Float64Array(sampleCount * 3);
+        const direction = new THREE.Vector3(0.6, 0.35, 1).normalize();
+        const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
+        const up = new THREE.Vector3().crossVectors(direction, right);
+        let pointCount = 0;
+
+        for (let index = 0; index < sampleCount; index++) {
+            rk4(sample, definition.derivative, parameters, dt);
+            if (!isStateValid(sample)) {
+                copyState(sample, start);
+            }
+            points[pointCount * 3] = sample[0];
+            points[pointCount * 3 + 1] = sample[1];
+            points[pointCount * 3 + 2] = sample[2];
+            pointCount++;
+        }
+
+        let minRight = Infinity;
+        let minUp = Infinity;
+        let minDepth = Infinity;
+        let maxRight = -Infinity;
+        let maxUp = -Infinity;
+        let maxDepth = -Infinity;
+        for (let index = 0; index < pointCount; index++) {
+            const offset = index * 3;
+            const x = points[offset];
+            const y = points[offset + 1];
+            const z = points[offset + 2];
+            const pointRight = x * right.x + y * right.y + z * right.z;
+            const pointUp = x * up.x + y * up.y + z * up.z;
+            const pointDepth = x * direction.x + y * direction.y + z * direction.z;
+            minRight = Math.min(minRight, pointRight);
+            minUp = Math.min(minUp, pointUp);
+            minDepth = Math.min(minDepth, pointDepth);
+            maxRight = Math.max(maxRight, pointRight);
+            maxUp = Math.max(maxUp, pointUp);
+            maxDepth = Math.max(maxDepth, pointDepth);
+            points[offset] = pointRight;
+            points[offset + 1] = pointUp;
+            points[offset + 2] = pointDepth;
+        }
+
+        const centerDepth = 0.5 * (minDepth + maxDepth);
+        const tangent = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+        const aspect = Math.max(this.camera.aspect, Number.EPSILON);
+        const targetFill = 2 * 0.85;
+        const extent = Math.max(
+            maxRight - minRight,
+            maxUp - minUp,
+            maxDepth - minDepth,
+        );
+
+        if (
+            pointCount === 0 ||
+            !Number.isFinite(extent) ||
+            extent <= 1e-6
+        ) {
+            this.controls.target.set(start[0], start[1], start[2]);
+            this.camera.position.set(
+                start[0] + direction.x,
+                start[1] + direction.y,
+                start[2] + direction.z,
+            );
+            this.camera.near = 0.01;
+            this.camera.far = 100;
+            this.camera.updateProjectionMatrix();
+            this.controls.update();
+            return;
+        }
+
+        const fitProjection = (distance: number): [number, number, number] => {
+            let centerRight = 0;
+            let centerUp = 0;
+            let low = minRight;
+            let high = maxRight;
+            for (let iteration = 0; iteration < 24; iteration++) {
+                centerRight = 0.5 * (low + high);
+                let minProjected = Infinity;
+                let maxProjected = -Infinity;
+                for (let index = 0; index < pointCount; index++) {
+                    const offset = index * 3;
+                    const depth = distance + centerDepth - points[offset + 2];
+                    const projected =
+                        (points[offset] - centerRight) / (depth * tangent * aspect);
+                    minProjected = Math.min(minProjected, projected);
+                    maxProjected = Math.max(maxProjected, projected);
+                }
+                if (minProjected + maxProjected > 0) {
+                    low = centerRight;
+                } else {
+                    high = centerRight;
+                }
+            }
+
+            low = minUp;
+            high = maxUp;
+            for (let iteration = 0; iteration < 24; iteration++) {
+                centerUp = 0.5 * (low + high);
+                let minProjected = Infinity;
+                let maxProjected = -Infinity;
+                for (let index = 0; index < pointCount; index++) {
+                    const offset = index * 3;
+                    const depth = distance + centerDepth - points[offset + 2];
+                    const projected =
+                        (points[offset + 1] - centerUp) / (depth * tangent);
+                    minProjected = Math.min(minProjected, projected);
+                    maxProjected = Math.max(maxProjected, projected);
+                }
+                if (minProjected + maxProjected > 0) {
+                    low = centerUp;
+                } else {
+                    high = centerUp;
+                }
+            }
+
+            let minX = Infinity;
+            let minY = Infinity;
+            let maxX = -Infinity;
+            let maxY = -Infinity;
+            for (let index = 0; index < pointCount; index++) {
+                const offset = index * 3;
+                const depth = distance + centerDepth - points[offset + 2];
+                const x = (points[offset] - centerRight) / (depth * tangent * aspect);
+                const y = (points[offset + 1] - centerUp) / (depth * tangent);
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            }
+            return [Math.max(maxX - minX, maxY - minY), centerRight, centerUp];
+        };
+
+        const depthExtent = maxDepth - minDepth;
+        let lowDistance = maxDepth - centerDepth
+            + Math.max(depthExtent, extent, 1) * 1e-6;
+        let highDistance = Math.max(lowDistance * 2, 1);
+        while (fitProjection(highDistance)[0] > targetFill) {
+            highDistance *= 2;
+        }
+        for (let iteration = 0; iteration < 36; iteration++) {
+            const distance = 0.5 * (lowDistance + highDistance);
+            if (fitProjection(distance)[0] > targetFill) {
+                lowDistance = distance;
+            } else {
+                highDistance = distance;
+            }
+        }
+
+        const [, centerRight, centerUp] = fitProjection(highDistance);
+        const closestDistance = highDistance + centerDepth - maxDepth;
+        const farthestDistance = highDistance + centerDepth - minDepth;
+        const target = new THREE.Vector3()
+            .copy(right)
+            .multiplyScalar(centerRight)
+            .addScaledVector(up, centerUp)
+            .addScaledVector(direction, centerDepth);
+
+        this.controls.target.copy(target);
+        this.camera.position.set(
+            target.x + direction.x * highDistance,
+            target.y + direction.y * highDistance,
+            target.z + direction.z * highDistance,
+        );
+        this.camera.near = Math.min(
+            closestDistance * 0.5,
+            Math.max(closestDistance * 0.01, Number.EPSILON),
+        );
+        this.camera.far = Math.max(farthestDistance * 100, 1);
+        this.camera.updateProjectionMatrix();
+        this.controls.update();
+    }
+
+    update(elapsed: number): void {
+        this.controls.dampingFactor = 1 - (
+            1 - CONTROLS_DAMPING_FACTOR
+        ) ** (elapsed * CONTROLS_REFERENCE_FPS);
+        if (this.autoRotate && !this.controlsActive) {
+            const angle = (
+                2 * Math.PI
+                / 60
+                * this.controls.autoRotateSpeed
+                * elapsed
+            );
+            const sine = Math.sin(-angle);
+            const cosine = Math.cos(angle);
+            const offsetX = this.camera.position.x - this.controls.target.x;
+            const offsetZ = this.camera.position.z - this.controls.target.z;
+            this.camera.position.x =
+                this.controls.target.x + offsetX * cosine + offsetZ * sine;
+            this.camera.position.z =
+                this.controls.target.z - offsetX * sine + offsetZ * cosine;
+        }
+        this.controls.update(elapsed);
+    }
+
+    dispose(): void {
+        this.controls.removeEventListener('start', this.onControlsStart);
+        this.controls.removeEventListener('end', this.onControlsEnd);
+        this.controls.dispose();
+    }
+
+    private clearControlMomentum(): void {
+        const damping = this.controls.enableDamping;
+        const autoRotate = this.autoRotate;
+        this.controls.enableDamping = false;
+        this.autoRotate = false;
+        this.controls.update();
+        this.controls.enableDamping = damping;
+        this.autoRotate = autoRotate;
+    }
+
+    private readonly onControlsStart = (): void => {
+        this.controlsActive = true;
+    };
+
+    private readonly onControlsEnd = (): void => {
+        this.controlsActive = false;
+    };
+}

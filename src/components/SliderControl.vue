@@ -40,7 +40,7 @@ function formatValue(): string {
         return String(props.modelValue);
     }
     if (props.modelValue === props.defaultValue) {
-        return String(props.modelValue);
+        return formatNumber(props.modelValue);
     }
     const rounded = formatNumber(props.modelValue);
     return Number(rounded) === props.modelValue ? rounded : String(props.modelValue);
