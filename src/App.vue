@@ -7,7 +7,12 @@ import { useSettings } from './composables/useSettings';
 import { t } from './i18n';
 import { AttractorSimulation } from './simulation';
 
-const { settings, setAutostart, setLanguage } = useSettings();
+const {
+    settings,
+    setAutostart,
+    setLanguage,
+    setFrameRateLimit,
+} = useSettings();
 const sceneHost = ref<HTMLElement | null>(null);
 const attractor = ref<AttractorKey>('lorenz');
 const parameters = shallowReactive<Record<string, number>>({
@@ -32,6 +37,7 @@ onMounted(() => {
         count: particleCount.value,
         tail: tail.value,
         paused: paused.value,
+        frameRateLimit: settings.frameRateLimit,
         onFps: (value) => {
             fps.value = value;
         },
@@ -41,6 +47,11 @@ onMounted(() => {
 onBeforeUnmount(() => {
     simulation?.dispose();
 });
+
+function updateFrameRateLimit(value: number): void {
+    setFrameRateLimit(value);
+    simulation?.setFrameRateLimit(value);
+}
 
 function replaceParameters(key: AttractorKey): void {
     for (const parameter in parameters) {
@@ -106,6 +117,7 @@ function reset(): void {
         :has-started="hasStarted"
         :autostart="settings.autostart"
         :language="settings.language"
+        :frame-rate-limit="settings.frameRateLimit"
         @update:attractor="updateAttractor"
         @update:parameter="updateParameter"
         @update:dt="updateDt"
@@ -114,6 +126,7 @@ function reset(): void {
         @update:auto-rotate="updateAutoRotate"
         @update:autostart="setAutostart"
         @update:language="setLanguage"
+        @update:frame-rate-limit="updateFrameRateLimit"
         @toggle-pause="togglePause"
         @reset="reset"
     />

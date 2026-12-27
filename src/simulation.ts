@@ -7,7 +7,11 @@ import type { Vector3Tuple } from './math';
 
 const INITIAL_PARTICLE_CAPACITY = 20;
 const INITIAL_TAIL_CAPACITY = 4000;
-const SUBSTEPS = 3;
+const STEPS_PER_SECOND = 180;
+const MAX_FRAME_ELAPSED = 0.25;
+const FRAME_TIME_TOLERANCE = 0.0005;
+const CONTROLS_DAMPING_FACTOR = 0.08;
+const CONTROLS_REFERENCE_FPS = 60;
 const SEPARATION = 0.004;
 
 interface Particle {
@@ -41,6 +45,7 @@ export interface SimulationOptions {
     count: number;
     tail: number;
     paused: boolean;
+    frameRateLimit: number;
     onFps: (fps: string) => void;
 }
 
@@ -58,13 +63,21 @@ export class AttractorSimulation {
     private headPosition: Float32Array;
     private headPositionAttribute: THREE.BufferAttribute;
     private headGeometry: THREE.BufferGeometry;
-    private readonly clock = new THREE.Clock();
     private readonly resizeObserver: ResizeObserver;
     private readonly state: SimulationState;
     private readonly onFps: (fps: string) => void;
     private frameId = 0;
     private fpsAccumulator = 0;
     private fpsCount = 0;
+    private previousFrameTime = -1;
+    private frameAccumulator = 0;
+    private simulationElapsed = 0;
+    private controlElapsed = 0;
+    private stepAccumulator = 0;
+    private frameInterval: number;
+    private hasRendered = false;
+    private autoRotate = false;
+    private controlsActive = false;
     private disposed = false;
     private resizePending = true;
     private viewportLeft = -1;
@@ -76,6 +89,7 @@ export class AttractorSimulation {
     constructor(host: HTMLElement, options: SimulationOptions) {
         this.host = host;
         this.onFps = options.onFps;
+        this.frameInterval = 1 / options.frameRateLimit;
         this.state = {
             key: options.attractor,
             dt: options.dt,
@@ -99,8 +113,10 @@ export class AttractorSimulation {
         );
         this.controls = new OrbitControls(this.camera, this.renderer.domElement);
         this.controls.enableDamping = true;
-        this.controls.dampingFactor = 0.08;
+        this.controls.dampingFactor = CONTROLS_DAMPING_FACTOR;
         this.controls.autoRotateSpeed = 1.5;
+        this.controls.addEventListener('start', this.onControlsStart);
+        this.controls.addEventListener('end', this.onControlsEnd);
 
         // Линии-хвосты: геометрия выделяется один раз, дальше только drawRange и запись в буфер
         this.lineMaterial = new THREE.LineBasicMaterial({
@@ -211,11 +227,19 @@ export class AttractorSimulation {
     }
 
     setAutoRotate(value: boolean): void {
-        this.controls.autoRotate = value;
+        this.autoRotate = value;
     }
 
     setPaused(value: boolean): void {
+        if (value !== this.state.paused) {
+            this.simulationElapsed = 0;
+            this.stepAccumulator = 0;
+        }
         this.state.paused = value;
+    }
+
+    setFrameRateLimit(value: number): void {
+        this.frameInterval = 1 / value;
     }
 
     reset(): void {
@@ -232,6 +256,8 @@ export class AttractorSimulation {
         window.removeEventListener('resize', this.requestResize);
         this.resizeObserver.disconnect();
         document.documentElement.style.removeProperty('--panel-edge');
+        this.controls.removeEventListener('start', this.onControlsStart);
+        this.controls.removeEventListener('end', this.onControlsEnd);
         this.controls.dispose();
         for (const particle of this.particles) {
             particle.geometry.dispose();
@@ -589,6 +615,14 @@ export class AttractorSimulation {
         this.resizePending = true;
     };
 
+    private readonly onControlsStart = (): void => {
+        this.controlsActive = true;
+    };
+
+    private readonly onControlsEnd = (): void => {
+        this.controlsActive = false;
+    };
+
     private resizeCanvas(): void {
         const panelEdge = this.panel?.getBoundingClientRect().right ?? 0;
         const width = Math.max(1, window.innerWidth - panelEdge);
@@ -613,16 +647,43 @@ export class AttractorSimulation {
     }
 
     // ——— главный цикл ———
-    private readonly animate = (): void => {
+    private readonly animate = (frameTime: number): void => {
         if (this.disposed) {
             return;
         }
         this.frameId = window.requestAnimationFrame(this.animate);
+        const elapsed = this.previousFrameTime < 0
+            ? 0
+            : Math.max(0, (frameTime - this.previousFrameTime) / 1000);
+        this.previousFrameTime = frameTime;
+        const activeElapsed = Math.min(elapsed, MAX_FRAME_ELAPSED);
+        this.frameAccumulator += elapsed;
+        this.controlElapsed += activeElapsed;
+        this.fpsAccumulator += elapsed;
+        if (!this.state.paused) {
+            this.simulationElapsed += activeElapsed;
+        }
+
+        const resized = this.resizePending;
         if (this.resizePending) {
             this.resizeCanvas();
         }
-        const elapsed = this.clock.getDelta();
-        this.fpsAccumulator += elapsed;
+
+        const shouldRender = !this.hasRendered
+            || resized
+            || this.frameAccumulator + FRAME_TIME_TOLERANCE >= this.frameInterval;
+        if (!shouldRender) {
+            return;
+        }
+
+        if (resized || !this.hasRendered) {
+            this.frameAccumulator = 0;
+        } else if (this.frameAccumulator >= this.frameInterval) {
+            this.frameAccumulator %= this.frameInterval;
+        } else {
+            this.frameAccumulator = 0;
+        }
+
         this.fpsCount++;
         if (this.fpsAccumulator >= 0.5) {
             this.onFps(`${Math.round(this.fpsCount / this.fpsAccumulator)} FPS`);
@@ -634,19 +695,28 @@ export class AttractorSimulation {
             const definition = ATTRACTORS[this.state.key];
             const step = this.state.dt;
             const tail = this.state.tail;
+            this.stepAccumulator += this.simulationElapsed * STEPS_PER_SECOND;
+            this.simulationElapsed = 0;
+            const steps = Math.floor(this.stepAccumulator);
+            this.stepAccumulator -= steps;
+            const storedSteps = Math.min(steps, tail);
+            const firstStoredStep = steps - storedSteps;
             for (let index = 0; index < this.state.count; index++) {
                 const particle = this.particles[index];
                 let count = particle.count;
-                const excess = count + SUBSTEPS - tail;
+                const excess = count + storedSteps - tail;
                 if (excess > 0) {
                     particle.position.copyWithin(0, excess * 3, count * 3);
                     count -= excess;
                 }
-                for (let substep = 0; substep < SUBSTEPS; substep++) {
+                for (let substep = 0; substep < steps; substep++) {
                     rk4(particle.state, definition.derivative, definition.parameters, step);
                     if (!isStateValid(particle.state)) {
                         copyState(particle.state, particle.start);
                         count = 0;
+                    }
+                    if (substep < firstStoredStep) {
+                        continue;
                     }
                     const offset = count * 3;
                     particle.position[offset] = particle.state[0];
@@ -665,7 +735,30 @@ export class AttractorSimulation {
                 this.headPositionAttribute.needsUpdate = true;
             }
         }
-        this.controls.update();
+
+        // Коэффициент контролов рассчитан на вызов 60 раз в секунду.
+        this.controls.dampingFactor = 1 - (
+            1 - CONTROLS_DAMPING_FACTOR
+        ) ** (this.controlElapsed * CONTROLS_REFERENCE_FPS);
+        if (this.autoRotate && !this.controlsActive) {
+            const angle = (
+                2 * Math.PI
+                / 60
+                * this.controls.autoRotateSpeed
+                * this.controlElapsed
+            );
+            const sine = Math.sin(-angle);
+            const cosine = Math.cos(angle);
+            const offsetX = this.camera.position.x - this.controls.target.x;
+            const offsetZ = this.camera.position.z - this.controls.target.z;
+            this.camera.position.x =
+                this.controls.target.x + offsetX * cosine + offsetZ * sine;
+            this.camera.position.z =
+                this.controls.target.z - offsetX * sine + offsetZ * cosine;
+        }
+        this.controls.update(this.controlElapsed);
+        this.controlElapsed = 0;
         this.renderer.render(this.scene, this.camera);
+        this.hasRendered = true;
     };
 }
