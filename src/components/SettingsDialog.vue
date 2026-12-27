@@ -5,11 +5,13 @@ import type { LanguagePreference } from '../i18n';
 import { readParametersFile } from '../parameterFiles';
 import type { ViewerParameters } from '../parameters';
 import SliderControl from './SliderControl.vue';
+
 defineProps<{
     autostart: boolean;
     language: LanguagePreference;
     frameRateLimit: number;
 }>();
+
 const emit = defineEmits<{
     'update:autostart': [value: boolean];
     'update:language': [value: LanguagePreference];
@@ -21,12 +23,14 @@ const emit = defineEmits<{
     restoreParameters: [];
     'update:frameRateLimit': [value: number];
 }>();
+
 const settingsButton = ref<HTMLButtonElement | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
 const autostartInput = ref<HTMLInputElement | null>(null);
 const fileInput = ref<HTMLInputElement | null>(null);
 const parameterError = ref(false);
 let pointerStartedOnBackdrop = false;
+
 function isBackdrop(event: MouseEvent | PointerEvent): boolean {
     const element = dialog.value;
     if (!element) {
@@ -40,6 +44,7 @@ function isBackdrop(event: MouseEvent | PointerEvent): boolean {
         || event.clientY > rect.bottom
     );
 }
+
 async function openDialog(): Promise<void> {
     parameterError.value = false;
     dialog.value?.showModal();

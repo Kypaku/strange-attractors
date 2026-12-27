@@ -44,8 +44,8 @@ export default tseslint.config(
             'vue/html-indent': ['error', 4],
             'max-lines': ['error', {
                 max: 220,
-                skipBlankLines: false,
-                skipComments: false,
+                skipBlankLines: true,
+                skipComments: true,
             }],
         },
     },

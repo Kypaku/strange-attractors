@@ -5,14 +5,14 @@ import process from 'node:process';
 const MAX_LINES = 500;
 const SOURCE_DIRECTORY = join(process.cwd(), 'src');
 
-async function cssFiles(directory) {
+async function checkedFiles(directory) {
     const entries = await readdir(directory, { withFileTypes: true });
     const files = [];
     for (const entry of entries) {
         const path = join(directory, entry.name);
         if (entry.isDirectory()) {
-            files.push(...await cssFiles(path));
-        } else if (entry.isFile() && entry.name.endsWith('.css')) {
+            files.push(...await checkedFiles(path));
+        } else if (entry.isFile() && /\.(css|vue)$/.test(entry.name)) {
             files.push(path);
         }
     }
@@ -28,7 +28,7 @@ function lineCount(source) {
 }
 
 const oversized = [];
-for (const path of await cssFiles(SOURCE_DIRECTORY)) {
+for (const path of await checkedFiles(SOURCE_DIRECTORY)) {
     const lines = lineCount(await readFile(path, 'utf8'));
     if (lines > MAX_LINES) {
         oversized.push({ lines, path });

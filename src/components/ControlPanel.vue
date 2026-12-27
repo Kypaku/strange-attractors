@@ -19,6 +19,7 @@ import type { TrajectoryMode, ViewerParameters } from '../parameters';
 import SettingsDialog from './SettingsDialog.vue';
 import SliderControl from './SliderControl.vue';
 import TrajectoryControl from './TrajectoryControl.vue';
+
 const props = defineProps<{
     attractor: AttractorKey;
     parameters: Record<string, number>;
@@ -35,6 +36,7 @@ const props = defineProps<{
     language: LanguagePreference;
     frameRateLimit: number;
 }>();
+
 const emit = defineEmits<{
     'update:attractor': [value: AttractorKey];
     'update:parameter': [key: string, value: number];
@@ -57,16 +59,21 @@ const emit = defineEmits<{
     togglePause: [];
     reset: [];
 }>();
+
 const definition = computed(() => ATTRACTORS[props.attractor]);
+
 function inputAttractor(event: Event): AttractorKey {
     return (event.target as HTMLSelectElement).value as AttractorKey;
 }
+
 function inputPalette(event: Event): PaletteKey {
     return (event.target as HTMLSelectElement).value as PaletteKey;
 }
+
 function inputSingleColor(event: Event): string {
     return (event.target as HTMLInputElement).value;
 }
+
 const previewColors = computed(() => {
     const count = Math.min(props.particleCount, 64);
     return Array.from({ length: count }, (_, index) => {
@@ -89,6 +96,7 @@ const previewColors = computed(() => {
         <div class="sub">
             {{ t('Interactive visualization · fourth-order Runge–Kutta method') }}
         </div>
+
         <div class="sec">{{ t('System') }}</div>
         <select
             id="attractor"
@@ -99,6 +107,7 @@ const previewColors = computed(() => {
                 {{ t(ATTRACTORS[key].name) }}
             </option>
         </select>
+
         <div class="sec">{{ t('Parameters') }}</div>
         <div id="params">
             <SliderControl
@@ -115,6 +124,7 @@ const previewColors = computed(() => {
                 @update:model-value="emit('update:parameter', parameter.key, $event)"
             />
         </div>
+
         <div class="sec">{{ t('Simulation') }}</div>
         <label class="palette-label" for="palette">{{ t('Palette') }}</label>
         <select id="palette" :value="palette" @change="emit('update:palette', inputPalette($event))">
@@ -142,10 +152,12 @@ const previewColors = computed(() => {
                 @input="emit('update:singleColor', inputSingleColor($event))"
             >
         </div>
+
         <TrajectoryControl
             :model-value="trajectory"
             @update:model-value="emit('update:trajectory', $event)"
         />
+
         <SliderControl
             id="dt"
             :label="t('Integration step dt')"
@@ -157,6 +169,7 @@ const previewColors = computed(() => {
             :is-valid="isPositiveDt"
             @update:model-value="emit('update:dt', $event)"
         />
+
         <SliderControl
             id="n"
             :label="t('Particles')"
@@ -169,6 +182,7 @@ const previewColors = computed(() => {
             :is-valid="isParticleCount"
             @update:model-value="emit('update:particleCount', $event)"
         />
+
         <SliderControl
             id="tail"
             :label="t('Tail length (points)')"
@@ -181,6 +195,7 @@ const previewColors = computed(() => {
             :is-valid="isTailLength"
             @update:model-value="emit('update:tail', $event)"
         />
+
         <label class="chk">
             <input
                 id="autorot"
@@ -190,12 +205,14 @@ const previewColors = computed(() => {
             >
             {{ t('Auto-rotate') }}
         </label>
+
         <div class="btns">
             <button id="pause" @click="emit('togglePause')">
                 {{ t(!hasStarted ? 'Start' : paused ? 'Resume' : 'Pause') }}
             </button>
             <button id="reset" @click="emit('reset')">{{ t('Reset') }}</button>
         </div>
+
         <SettingsDialog
             :autostart="autostart"
             :language="language"
@@ -210,6 +227,7 @@ const previewColors = computed(() => {
             @restore-parameters="emit('restoreParameters')"
             @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
         />
+
         <div id="eq">
             <span class="nm">{{ t(definition.name) }}</span>
             <span v-html="definition.equation"></span>

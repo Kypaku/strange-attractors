@@ -14,6 +14,7 @@ import {
     type ViewerParameters,
 } from './parameters';
 import { AttractorSimulation } from './simulation';
+
 const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
 const initialParameters = loadParameters();
 const sceneHost = ref<HTMLElement | null>(null);
@@ -28,7 +29,9 @@ const palette = ref<PaletteKey>(initialParameters.palette); const singleColor = 
 const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
 const paused = ref(!settings.autostart); const hasStarted = ref(settings.autostart);
 const fps = ref('');
+
 let simulation: AttractorSimulation | null = null;
+
 onMounted(() => {
     if (!sceneHost.value) {
         return;
@@ -57,9 +60,11 @@ onMounted(() => {
         persistParameters();
     }
 });
+
 onBeforeUnmount(() => {
     simulation?.dispose();
 });
+
 function parameterSnapshot(): ViewerParameters {
     const values = Object.fromEntries(ATTRACTOR_KEYS.map((key) => [key, { ...attractorParameters[key] }])) as AttractorParameterValues;
     return {
@@ -74,9 +79,11 @@ function parameterSnapshot(): ViewerParameters {
         trajectory: trajectory.value,
     };
 }
+
 function persistParameters(): void {
     saveParameters(parameterSnapshot());
 }
+
 function applyParameters(
     value: ViewerParameters,
     onResult?: (success: boolean) => void,
@@ -96,6 +103,7 @@ function applyParameters(
         onResult?.(false);
         return;
     }
+
     attractor.value = value.attractor;
     for (const key of ATTRACTOR_KEYS) {
         attractorParameters[key] = { ...value.attractorParameters[key] };
@@ -110,74 +118,89 @@ function applyParameters(
     persistParameters();
     onResult?.(true);
 }
+
 function updateFrameRateLimit(value: number): void {
     setFrameRateLimit(value);
     simulation?.setFrameRateLimit(value);
 }
+
 function updateAttractor(value: AttractorKey): void {
     attractor.value = value;
     simulation?.setAttractor(value, attractorParameters[value]);
     persistParameters();
 }
+
 function updateParameter(key: string, value: number): void {
     parameters.value[key] = value;
     simulation?.setParameter(key, value);
     persistParameters();
 }
+
 function updateDt(value: number): void {
     dt.value = value;
     simulation?.setDt(value);
     persistParameters();
 }
+
 function updateParticleCount(value: number): void {
     if (!simulation || simulation.setParticleCount(value)) {
         particleCount.value = value;
         persistParameters();
     }
 }
+
 function updateTail(value: number): void {
     if (!simulation || simulation.setTail(value)) {
         tail.value = value;
         persistParameters();
     }
 }
+
 function updateAutoRotate(value: boolean): void {
     autoRotate.value = value;
     simulation?.setAutoRotate(value);
     persistParameters();
 }
+
 function updatePalette(value: PaletteKey): void {
     palette.value = value;
     simulation?.setPalette(value, singleColor.value);
     persistParameters();
 }
+
 function updateSingleColor(value: string): void {
     singleColor.value = value;
     simulation?.setPalette(palette.value, value);
     persistParameters();
 }
+
 function updateTrajectory(value: TrajectoryMode): void {
     trajectory.value = value;
     simulation?.setTrajectory(value);
     persistParameters();
 }
+
 function saveParameterFile(): void {
     downloadParameters(parameterSnapshot());
 }
+
 function restoreParameters(): void {
     applyParameters(createDefaultParameters());
 }
+
 function togglePause(): void {
     hasStarted.value = true;
     paused.value = !paused.value;
     simulation?.setPaused(paused.value);
 }
+
 function reset(): void {
     simulation?.reset();
     hasStarted.value = true;
     paused.value = false;
 }
 </script>
+
 <template>
     <div ref="sceneHost" class="scene-host"></div>
     <ControlPanel
