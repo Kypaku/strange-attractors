@@ -2,6 +2,8 @@
 import { nextTick, ref } from 'vue';
 import { t } from '../i18n';
 import type { LanguagePreference } from '../i18n';
+import { readParametersFile } from '../parameterFiles';
+import type { ViewerParameters } from '../parameters';
 import SliderControl from './SliderControl.vue';
 
 defineProps<{
@@ -13,12 +15,20 @@ defineProps<{
 const emit = defineEmits<{
     'update:autostart': [value: boolean];
     'update:language': [value: LanguagePreference];
+    saveParameters: [];
+    loadParameters: [
+        value: ViewerParameters,
+        onResult: (success: boolean) => void,
+    ];
+    restoreParameters: [];
     'update:frameRateLimit': [value: number];
 }>();
 
 const settingsButton = ref<HTMLButtonElement | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
 const autostartInput = ref<HTMLInputElement | null>(null);
+const fileInput = ref<HTMLInputElement | null>(null);
+const parameterError = ref(false);
 let pointerStartedOnBackdrop = false;
 
 function isBackdrop(event: MouseEvent | PointerEvent): boolean {
@@ -36,6 +46,7 @@ function isBackdrop(event: MouseEvent | PointerEvent): boolean {
 }
 
 async function openDialog(): Promise<void> {
+    parameterError.value = false;
     dialog.value?.showModal();
     await nextTick();
     autostartInput.value?.focus();
@@ -69,6 +80,39 @@ function updateLanguage(event: Event): void {
         'update:language',
         (event.target as HTMLSelectElement).value as LanguagePreference,
     );
+}
+
+function saveParameters(): void {
+    parameterError.value = false;
+    emit('saveParameters');
+}
+
+function chooseParameterFile(): void {
+    fileInput.value?.click();
+}
+
+async function loadParameters(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+        return;
+    }
+
+    const parameters = await readParametersFile(file);
+    if (!parameters) {
+        parameterError.value = true;
+        return;
+    }
+    parameterError.value = false;
+    emit('loadParameters', parameters, (success) => {
+        parameterError.value = !success;
+    });
+}
+
+function restoreParameters(): void {
+    parameterError.value = false;
+    emit('restoreParameters');
 }
 
 const frameRate = (value: number): boolean =>
@@ -147,5 +191,35 @@ const frameRate = (value: number): boolean =>
                 {{ t('Starts the simulation automatically the next time the page opens.') }}
             </span>
         </label>
+
+        <section class="settings-parameters" aria-labelledby="parameters-title">
+            <h3 id="parameters-title">{{ t('Parameters') }}</h3>
+            <div class="settings-parameters__actions">
+                <button type="button" @click="saveParameters">
+                    {{ t('Save to file') }}
+                </button>
+                <button type="button" @click="chooseParameterFile">
+                    {{ t('Load from file') }}
+                </button>
+                <button type="button" @click="restoreParameters">
+                    {{ t('Restore defaults') }}
+                </button>
+            </div>
+            <input
+                ref="fileInput"
+                class="settings-parameters__file"
+                type="file"
+                accept=".json,application/json"
+                @change="loadParameters"
+            >
+            <p
+                v-if="parameterError"
+                class="settings-parameters__message"
+                role="alert"
+                aria-live="assertive"
+            >
+                {{ t('The parameter file is invalid and was not loaded.') }}
+            </p>
+        </section>
     </dialog>
 </template>
