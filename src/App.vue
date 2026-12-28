@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import type { AttractorKey } from './attractors/definitions';
+import { computed, ref } from 'vue';
 import ControlPanel from './components/controls/ControlPanel.vue';
 import ViewerOverlay from './components/controls/ViewerOverlay.vue';
 import { useParameterApplication } from './composables/useParameterApplication';
@@ -8,29 +7,33 @@ import { useSettings } from './composables/useSettings';
 import { useViewerControls } from './composables/useViewerControls';
 import { useViewerPalettes } from './composables/useViewerPalettes';
 import { useViewerParameters } from './composables/useViewerParameters';
+import { useInitialViewerState } from './composables/useInitialViewerState';
+import { createViewerSimulation, useSimulationLifecycle } from './composables/useSimulationLifecycle';
 import { downloadParameters } from './parameters/files';
 import { loadParameters, saveParameters } from './parameters/storage';
-import type { AttractorParameterValues, TrajectoryMode, ViewerView, VisibleGraphs, VisibleProjections } from './parameters/schema';
-import { AttractorSimulation, type SimulationDiagnostic } from './simulation/engine';
-import type { PolynomialStart } from './attractors/equation/polynomial';
+import type { AttractorSimulation, SimulationDiagnostic } from './simulation/engine';
 const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
 const initialParameters = loadParameters();
 const sceneHost = ref<HTMLElement | null>(null);
-const attractor = ref<AttractorKey>(initialParameters.attractor);
-const attractorParameters = reactive<AttractorParameterValues>(initialParameters.attractorParameters);
+const {
+    attractor,
+    attractorParameters,
+    dt,
+    particleCount,
+    tail,
+    autoRotate,
+    coordinateGrid,
+    singleColor,
+    customStart,
+    trajectory,
+    view,
+    graphs,
+    projections,
+    customDimensions,
+    renderAxes,
+} = useInitialViewerState(initialParameters);
 const parameters = computed(() => attractorParameters[attractor.value]);
-const dt = ref(initialParameters.dt);
-const particleCount = ref(initialParameters.particleCount);
-const tail = ref(initialParameters.tail);
-const autoRotate = ref(initialParameters.autoRotate);
-const coordinateGrid = ref(initialParameters.coordinateGrid);
-const singleColor = ref(initialParameters.singleColor);
-const customStart = ref<PolynomialStart>([...initialParameters.customStart]);
 const diagnostic = ref<SimulationDiagnostic>(null);
-const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
-const view = ref<ViewerView>(initialParameters.view);
-const graphs = ref<VisibleGraphs>({ ...initialParameters.graphs });
-const projections = ref<VisibleProjections>({ ...initialParameters.projections });
 const paused = ref(!settings.autostart);
 const hasStarted = ref(settings.autostart);
 const fps = ref(''); let simulation: AttractorSimulation | null = null;
@@ -68,6 +71,8 @@ const applyParameters = useParameterApplication({
         graphs,
         projections,
         customStart,
+        customDimensions,
+        renderAxes,
     },
     simulation: () => simulation,
     resolveImport,
@@ -99,6 +104,8 @@ const {
         graphs,
         projections,
         customStart,
+        customDimensions,
+        renderAxes,
     },
     simulation: () => simulation,
     currentPalette,
@@ -109,6 +116,7 @@ const {
     updateSingleColor, updateView,
     updateGraphs,
     updateProjections,
+    updateAxes,
     updateFrameRateLimit,
     restoreParameters,
     togglePause,
@@ -116,6 +124,8 @@ const {
 } = useViewerControls({
     attractorParameters,
     customStart,
+    customDimensions,
+    renderAxes,
     coordinateGrid,
     palette,
     singleColor,
@@ -130,34 +140,22 @@ const {
     applyParameters,
     setFrameRateLimit,
 });
-onMounted(() => {
-    if (!sceneHost.value) return;
-    simulation = new AttractorSimulation(sceneHost.value, {
-        attractor: attractor.value,
-        parameters: parameters.value,
-        dt: dt.value,
-        count: particleCount.value,
-        tail: tail.value,
-        paused: paused.value, autoRotate: autoRotate.value,
-        coordinateGrid: coordinateGrid.value, palette: palette.value,
-        singleColor: singleColor.value,
-        customPalette: currentPalette(), trajectory: trajectory.value,
-        view: view.value,
-        graphs: { ...graphs.value },
-        projections: { ...projections.value }, frameRateLimit: settings.frameRateLimit,
-        onFps: value => { fps.value = value; },
-        customStart: customStart.value,
-        onDiagnostic: value => { diagnostic.value = value; },
-    });
-    const appliedCount = simulation.getAppliedParticleCount();
-    const appliedTail = simulation.getAppliedTail();
-    if (appliedCount !== particleCount.value || appliedTail !== tail.value) {
-        particleCount.value = appliedCount;
-        tail.value = appliedTail;
-        persistParameters();
-    }
-});
-onBeforeUnmount(() => simulation?.dispose());
+useSimulationLifecycle(
+    sceneHost,
+    () => createViewerSimulation(
+        sceneHost.value as HTMLElement,
+        parameterSnapshot(),
+        {
+            paused: paused.value,
+            autoRotate: autoRotate.value,
+            frameRateLimit: settings.frameRateLimit,
+            onFps: value => { fps.value = value; },
+            onDiagnostic: value => { diagnostic.value = value; },
+        },
+    ),
+    (created) => { simulation = created; },
+    { particleCount, tail, persist: persistParameters },
+);
 const getRenderSource = () => simulation?.getStillRenderSource() ?? null;
 function persistParameters(): void {
     saveParameters(parameterSnapshot());
@@ -184,6 +182,8 @@ function persistParameters(): void {
         :has-started="hasStarted"
         :autostart="settings.autostart"
         :custom-start="customStart"
+        :custom-dimensions="customDimensions"
+        :render-axes="renderAxes"
         :all-parameters="attractorParameters"
         :diagnostic="diagnostic"
         :language="settings.language"
@@ -204,6 +204,7 @@ function persistParameters(): void {
         @update:view="updateView"
         @update:graphs="updateGraphs"
         @update:projections="updateProjections"
+        @update:axes="updateAxes"
         @save-parameters="downloadParameters(parameterSnapshot())"
         @update:custom-equation="updateCustomEquation"
         @load-parameters="applyParameters"

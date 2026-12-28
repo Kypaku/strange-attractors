@@ -2,10 +2,11 @@
 import { computed, nextTick, ref } from 'vue';
 import { t } from '../../i18n/index';
 import type { PolynomialTerm } from './polynomial';
+import { termFromFactors, variableName } from './polynomial';
 
 const props = defineProps<{
     equationLabel: string;
-    terms: readonly PolynomialTerm[];
+    dimensions: number;
 }>();
 
 const emit = defineEmits<{
@@ -14,18 +15,11 @@ const emit = defineEmits<{
 
 const trigger = ref<HTMLButtonElement | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
-const groups = computed(() => {
-    const result: Array<{ degree: number; terms: PolynomialTerm[] }> = [];
-    for (const term of props.terms) {
-        let group = result.find(item => item.degree === term.degree);
-        if (!group) {
-            group = { degree: term.degree, terms: [] };
-            result.push(group);
-        }
-        group.terms.push(term);
-    }
-    return result;
-});
+const factors = ref<number[]>([]);
+const term = computed(() => termFromFactors(factors.value));
+const coordinates = computed(() =>
+    Array.from({ length: props.dimensions }, (_, index) => index),
+);
 let pointerStartedOnBackdrop = false;
 
 function isBackdrop(event: MouseEvent | PointerEvent): boolean {
@@ -39,26 +33,31 @@ function isBackdrop(event: MouseEvent | PointerEvent): boolean {
 }
 
 async function open(): Promise<void> {
+    factors.value = [];
     dialog.value?.showModal();
     await nextTick();
-    dialog.value?.querySelector<HTMLButtonElement>(
-        '.equation-term-picker__term',
-    )?.focus();
+    dialog.value?.querySelector<HTMLSelectElement>('select')?.focus();
 }
 
 function close(): void {
     dialog.value?.close();
 }
 
-function choose(term: PolynomialTerm): void {
-    emit('add', term);
+function chooseFactor(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    if (value !== '' && factors.value.length < 3) {
+        factors.value.push(Number(value));
+    }
+    (event.target as HTMLSelectElement).value = '';
+}
+
+function choose(): void {
+    emit('add', term.value);
     close();
 }
 
 function onClick(event: MouseEvent): void {
-    if (pointerStartedOnBackdrop && isBackdrop(event)) {
-        close();
-    }
+    if (pointerStartedOnBackdrop && isBackdrop(event)) close();
     pointerStartedOnBackdrop = false;
 }
 </script>
@@ -69,7 +68,6 @@ function onClick(event: MouseEvent): void {
         class="equation-add-term"
         type="button"
         aria-haspopup="dialog"
-        :disabled="terms.length === 0"
         @click="open"
     >+ {{ t('term') }}</button>
     <dialog
@@ -90,27 +88,32 @@ function onClick(event: MouseEvent): void {
             >×</button>
         </div>
         <div class="equation-term-picker__content">
-            <section
-                v-for="group in groups"
-                :key="group.degree"
-                class="equation-term-picker__group"
-                :aria-label="group.degree === 0
-                    ? t('Constant')
-                    : `${t('Degree')} ${group.degree}`"
-            >
-                <h3>{{ group.degree === 0
-                    ? t('Constant')
-                    : `${t('Degree')} ${group.degree}` }}</h3>
-                <div>
-                    <button
-                        v-for="term in group.terms"
-                        :key="term.key"
-                        class="equation-term-picker__term"
-                        type="button"
-                        @click="choose(term)"
-                    >{{ term.label }}</button>
-                </div>
-            </section>
+            <p class="equation-term-picker__hint">{{ t('Choose up to three factors') }}</p>
+            <div class="equation-term-picker__factors">
+                <button
+                    v-for="(factor, index) in factors"
+                    :key="`${factor}-${index}`"
+                    type="button"
+                    :aria-label="`${t('Remove factor')} ${variableName(factor)}`"
+                    @click="factors.splice(index, 1)"
+                >{{ variableName(factor) }} ×</button>
+                <select
+                    v-if="factors.length < 3"
+                    :aria-label="t('Choose a factor')"
+                    @change="chooseFactor"
+                >
+                    <option value="">{{ t('Factor') }}</option>
+                    <option
+                        v-for="coordinate in coordinates"
+                        :key="coordinate"
+                        :value="coordinate"
+                    >{{ variableName(coordinate) }}</option>
+                </select>
+            </div>
+            <output class="equation-term-picker__preview">{{ term.label }}</output>
+            <button type="button" class="primary" @click="choose">
+                {{ t('Add') }} {{ term.label }}
+            </button>
         </div>
     </dialog>
 </template>

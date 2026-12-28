@@ -2,11 +2,12 @@
 import type { AttractorParameters } from '../definitions';
 import { t } from '../../i18n/index';
 import type { SimulationDiagnostic } from '../../simulation/engine';
-import { formatPolynomial } from './polynomial';
+import { formatPolynomial, variableName } from './polynomial';
 
 defineProps<{
     parameters: AttractorParameters;
     diagnostic: SimulationDiagnostic;
+    dimensions: number;
 }>();
 </script>
 
@@ -14,9 +15,10 @@ defineProps<{
     <div id="eq">
         <span class="nm">{{ t('Custom equation') }}</span>
         <span class="equation-formulas">
-            <span>dx/dt = {{ formatPolynomial(parameters, 'dx') }}</span>
-            <span>dy/dt = {{ formatPolynomial(parameters, 'dy') }}</span>
-            <span>dz/dt = {{ formatPolynomial(parameters, 'dz') }}</span>
+            <span v-for="axis in dimensions" :key="axis">
+                d{{ variableName(axis - 1) }}/dt =
+                {{ formatPolynomial(parameters, axis - 1) }}
+            </span>
         </span>
         <p v-if="diagnostic" class="equation-diagnostic" role="status">
             {{ t(diagnostic === 'runaway'

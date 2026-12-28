@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { AttractorDefinition, AttractorParameters } from '../attractors/definitions';
 import { copyState, isStateRenderable, isStateValid, rk4 } from '../attractors/integration';
-import type { Vector3Tuple } from '../attractors/integration';
+import type { RenderAxes } from '../parameters/schema';
+import { projectState } from './helpers/axes';
 
 const CONTROLS_DAMPING_FACTOR = 0.08;
 const CONTROLS_REFERENCE_FPS = 60;
@@ -37,13 +38,15 @@ export class SimulationCamera {
     }
 
     measure(
-        start: Vector3Tuple,
+        start: readonly number[],
         definition: AttractorDefinition,
         parameters: AttractorParameters,
         dt: number,
+        axes: RenderAxes,
     ): THREE.Box3 {
-        const sample: Vector3Tuple = [start[0], start[1], start[2]];
-        const origin: Vector3Tuple = [start[0], start[1], start[2]];
+        const sample = Array.from(start);
+        const origin = Array.from(start);
+        const projected = new Float32Array(3);
         const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
         const bounds = new THREE.Box3();
         bounds.min.set(Infinity, Infinity, Infinity);
@@ -53,31 +56,34 @@ export class SimulationCamera {
             if (!isStateValid(sample) || !isStateRenderable(sample, origin)) {
                 copyState(sample, start);
             }
-            bounds.expandByPoint(
-                new THREE.Vector3(
-                    sample[0] - origin[0],
-                    sample[1] - origin[1],
-                    sample[2] - origin[2],
-                ),
-            );
+            projectState(sample, axes, origin, projected, 0);
+            bounds.min.x = Math.min(bounds.min.x, projected[0]);
+            bounds.min.y = Math.min(bounds.min.y, projected[1]);
+            bounds.min.z = Math.min(bounds.min.z, projected[2]);
+            bounds.max.x = Math.max(bounds.max.x, projected[0]);
+            bounds.max.y = Math.max(bounds.max.y, projected[1]);
+            bounds.max.z = Math.max(bounds.max.z, projected[2]);
         }
         return bounds;
     }
 
     // Автоподбор центра и масштаба: пробная траектория -> проекция -> камера
     fit(
-        start: Vector3Tuple,
+        start: readonly number[],
         definition: AttractorDefinition,
         parameters: AttractorParameters,
         dt: number,
+        axes: RenderAxes,
         extraBounds?: THREE.Box3,
     ): THREE.Box3 {
         this.clearControlMomentum();
-        const sample: Vector3Tuple = [start[0], start[1], start[2]];
-        const origin: Vector3Tuple = [start[0], start[1], start[2]];
+        const sample = Array.from(start);
+        const origin = Array.from(start);
         const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
         const points = new Float64Array((sampleCount + 8) * 3);
-        const direction = new THREE.Vector3(0.6, 0.35, 1).normalize();
+        const direction = start.length === 2
+            ? new THREE.Vector3(0, 0, 1)
+            : new THREE.Vector3(0.6, 0.35, 1).normalize();
         const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
         const up = new THREE.Vector3().crossVectors(direction, right);
         const trajectoryBounds = new THREE.Box3();
@@ -90,12 +96,10 @@ export class SimulationCamera {
             if (!isStateValid(sample) || !isStateRenderable(sample, origin)) {
                 copyState(sample, start);
             }
-            const localX = sample[0] - origin[0];
-            const localY = sample[1] - origin[1];
-            const localZ = sample[2] - origin[2];
-            points[pointCount * 3] = localX;
-            points[pointCount * 3 + 1] = localY;
-            points[pointCount * 3 + 2] = localZ;
+            projectState(sample, axes, origin, points, pointCount * 3);
+            const localX = points[pointCount * 3];
+            const localY = points[pointCount * 3 + 1];
+            const localZ = points[pointCount * 3 + 2];
             trajectoryBounds.min.x = Math.min(trajectoryBounds.min.x, localX);
             trajectoryBounds.min.y = Math.min(trajectoryBounds.min.y, localY);
             trajectoryBounds.min.z = Math.min(trajectoryBounds.min.z, localZ);

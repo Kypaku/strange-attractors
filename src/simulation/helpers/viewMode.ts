@@ -33,6 +33,6 @@ export function applyViewMode(
         value === '3d' && context.coordinateGridEnabled,
     );
     if (projectionView) {
-        context.projections.render(context.particles.getBounds());
+        context.projections.render();
     }
 }

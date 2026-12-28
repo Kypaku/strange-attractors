@@ -1,6 +1,8 @@
 import * as THREE from 'three';
+import type { AxisName } from '../simulation/helpers/axes';
+import { axisRange, tickText } from './helpers/gridMath';
+import type { AxisRange } from './helpers/gridMath';
 
-const TARGET_CELL_COUNT = 6;
 const LABEL_HEIGHT = 24;
 const AXIS_LABEL_HEIGHT = 30;
 const GRID_COLOR = 0x607087;
@@ -21,13 +23,6 @@ const LABEL_OFFSETS: ReadonlyArray<readonly [number, number]> = [
     [0, -90],
 ];
 
-interface AxisRange {
-    min: number;
-    max: number;
-    step: number;
-    ticks: number[];
-}
-
 interface Label {
     sprite: THREE.Sprite;
     aspect: number;
@@ -46,59 +41,6 @@ interface GridWalls {
     xy: THREE.LineSegments;
     xz: THREE.LineSegments;
     yz: THREE.LineSegments;
-}
-
-function niceStep(span: number): number {
-    const rough = Math.max(span / TARGET_CELL_COUNT, 1e-6);
-    const power = 10 ** Math.floor(Math.log10(rough));
-    const fraction = rough / power;
-    const multiplier = fraction < 1.5
-        ? 1
-        : fraction < 3.5
-            ? 2
-            : fraction < 7.5
-                ? 5
-                : 10;
-    return multiplier * power;
-}
-
-function axisRange(min: number, max: number, origin = 0): AxisRange {
-    const center = 0.5 * (min + max);
-    const originalSpan = Math.max(0, max - min);
-    const minimumSpan = Math.max(
-        1,
-        Math.abs(center) * 1e-5,
-        Math.abs(origin) * 1e-5,
-    );
-    const span = Math.max(originalSpan, minimumSpan);
-    const step = niceStep(span);
-    // Деления кратны шагу в настоящих координатах, а не относительно начала отсчёта.
-    const low = Math.floor((center + origin - 0.5 * span) / step) * step - origin;
-    let high = Math.ceil((center + origin + 0.5 * span) / step) * step - origin;
-    if (high <= low) {
-        high = low + step;
-    }
-    const count = Math.max(1, Math.round((high - low) / step));
-    const ticks = Array.from(
-        { length: count + 1 },
-        (_, index) => low + index * step,
-    );
-    return { min: low, max: high, step, ticks };
-}
-
-function tickText(value: number, step: number): string {
-    const magnitude = Math.abs(value);
-    if ((magnitude !== 0 && magnitude >= 1e5) || step < 1e-4) {
-        const decimals = Math.min(
-            15,
-            Math.max(1, Math.ceil(Math.log10(magnitude / Math.abs(step)))),
-        );
-        const [mantissa, exponent] = value.toExponential(decimals).split('e');
-        return `${Number(mantissa)}e${exponent}`.replace('+', '');
-    }
-    const decimals = Math.min(6, Math.max(0, -Math.floor(Math.log10(step))));
-    const rounded = Number(value.toFixed(decimals));
-    return Object.is(rounded, -0) ? '0' : rounded.toFixed(decimals);
 }
 
 function createTextSprite(
@@ -193,7 +135,7 @@ export class CoordinateGrid {
     private z = axisRange(0, 1);
     private visible = false;
     private origin: readonly [number, number, number] = [0, 0, 0];
-
+    private axisNames: AxisName = ['x', 'y', 'z'];
     constructor() {
         this.group.name = 'coordinate-grid';
         this.group.visible = false;
@@ -202,16 +144,20 @@ export class CoordinateGrid {
     get expandedBounds(): THREE.Box3 {
         return this.fitBounds;
     }
-
     setVisible(value: boolean): void {
         this.visible = value;
         this.group.visible = value;
     }
-
     setOrigin(origin: readonly [number, number, number]): void {
         this.origin = [...origin];
     }
-
+    setAxisNames(value: AxisName): void {
+        this.axisNames = [value[0], value[1], value[2]];
+        const standard = this.axisNames[0] === 'x'
+            && this.axisNames[1] === 'y'
+            && this.axisNames[2] === 'z';
+        this.lineMaterial.opacity = standard ? 0.32 : 0.55;
+    }
     update(trajectoryBounds: THREE.Box3): void {
         if (trajectoryBounds.isEmpty()) {
             return;
@@ -452,9 +398,9 @@ export class CoordinateGrid {
     }
 
     private addAxisLabels(): void {
-        this.addLabel('x', 'x', null);
-        this.addLabel('y', 'y', null);
-        this.addLabel('z', 'z', null);
+        this.addLabel(this.axisNames[0], 'x', null);
+        this.addLabel(this.axisNames[1], 'y', null);
+        this.addLabel(this.axisNames[2], 'z', null);
     }
 
     private addLabel(

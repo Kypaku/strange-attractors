@@ -1,7 +1,6 @@
 import type * as THREE from 'three';
-import type { Vector3Tuple } from '../attractors/integration';
 import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
-import type { TrajectoryMode } from '../parameters/schema';
+import type { RenderAxes, TrajectoryMode } from '../parameters/schema';
 import type { TrajectoryObjects } from '../simulation/trajectory';
 
 export interface Particle extends TrajectoryObjects {
@@ -13,8 +12,8 @@ export interface Particle extends TrajectoryObjects {
     color: THREE.Color;
     graphColor: string;
     graphRgb: Uint8ClampedArray;
-    start: Vector3Tuple;
-    state: Vector3Tuple;
+    start: number[];
+    state: number[];
     count: number;
 }
 
@@ -27,6 +26,8 @@ export interface HeadBuffers {
 }
 
 export interface ParticleBufferOptions {
+    dimensions: number;
+    axes: RenderAxes;
     count: number;
     tail: number;
     palette: PaletteSelection;

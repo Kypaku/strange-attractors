@@ -273,3 +273,20 @@ button:hover {
     border-color: #3a466a;
 }
 
+.axes-control label,
+.projection-add,
+.projection-choice {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.projection-add {
+    flex-wrap: wrap;
+    width: 100%;
+}
+
+.projection-add select {
+    min-width: 52px;
+}
+

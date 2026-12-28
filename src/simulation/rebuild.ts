@@ -6,7 +6,6 @@ import {
     isStateValid,
     rk4,
 } from '../attractors/integration';
-import type { Vector3Tuple } from '../attractors/integration';
 import type { CoordinateGrid } from '../render/coordinateGrid';
 import type { SimulationState } from '../render/state';
 import type { ProjectionGraphRenderer } from '../views/projection';
@@ -14,6 +13,7 @@ import type { TimeGraphRenderer } from '../views/time';
 import type { SimulationCamera } from './camera';
 import type { SimulationDiagnostic } from './engine';
 import type { ParticleBuffers } from './particles';
+import { axisNames, projectedCoordinate } from './helpers/axes';
 
 interface RebuildContext {
     state: SimulationState;
@@ -22,7 +22,7 @@ interface RebuildContext {
     particles: ParticleBuffers;
     coordinateGrid: CoordinateGrid;
     projections: ProjectionGraphRenderer;
-    projectionOrigin: Vector3Tuple;
+    projectionOrigin: number[];
     projectionBounds: THREE.Box3;
     fit: boolean;
     onDiagnostic: (value: SimulationDiagnostic) => void;
@@ -37,7 +37,10 @@ export function rebuildSimulation(context: RebuildContext): void {
     const source = state.key === 'custom'
         ? state.customStart
         : definition.start;
-    const start: Vector3Tuple = [source[0], source[1], source[2]];
+    const start = Array.from(
+        { length: state.dimensions },
+        (_, index) => source[index] ?? 0,
+    );
     const transitCount = Math.min(12000, Math.max(400, Math.round(40 / step)));
     let runaway = false;
     for (let index = 0; index < transitCount; index++) {
@@ -47,21 +50,27 @@ export function rebuildSimulation(context: RebuildContext): void {
             copyState(start, source);
         }
     }
-    const derivative: Vector3Tuple = [0, 0, 0];
-    definition.derivative(start[0], start[1], start[2], state.parameters, derivative);
-    const stationary = (
-        Math.abs(derivative[0])
-        + Math.abs(derivative[1])
-        + Math.abs(derivative[2])
-    ) < 1e-10;
+    const derivative = Array(state.dimensions).fill(0);
+    definition.derivative(start, state.parameters, derivative);
+    let derivativeMagnitude = 0;
+    for (let index = 0; index < derivative.length; index++) {
+        derivativeMagnitude += Math.abs(derivative[index]);
+    }
+    const stationary = derivativeMagnitude < 1e-10;
     context.onDiagnostic(
         state.key === 'custom'
             ? runaway ? 'runaway' : stationary ? 'stationary' : null
             : null,
     );
+    context.projectionOrigin.length = start.length;
     copyState(context.projectionOrigin, start);
     let bounds: THREE.Box3;
-    context.coordinateGrid.setOrigin(start);
+    context.coordinateGrid.setAxisNames(axisNames(state.axes));
+    context.coordinateGrid.setOrigin([
+        projectedCoordinate(start, state.axes[0]),
+        projectedCoordinate(start, state.axes[1]),
+        projectedCoordinate(start, state.axes[2]),
+    ]);
     context.particles.setRenderOrigin(start);
     if (context.fit) {
         bounds = context.camera.fit(
@@ -69,6 +78,7 @@ export function rebuildSimulation(context: RebuildContext): void {
             definition,
             state.parameters,
             step,
+            state.axes,
         );
         context.coordinateGrid.update(bounds);
         if (state.coordinateGrid) {
@@ -77,6 +87,7 @@ export function rebuildSimulation(context: RebuildContext): void {
                 definition,
                 state.parameters,
                 step,
+                state.axes,
                 context.coordinateGrid.expandedBounds,
             );
         }
@@ -86,10 +97,11 @@ export function rebuildSimulation(context: RebuildContext): void {
             definition,
             state.parameters,
             step,
+            state.axes,
         );
         context.coordinateGrid.update(bounds);
     }
     context.particles.rebuild(start);
     context.projectionBounds.copy(bounds);
-    context.projections.reset(bounds, context.projectionOrigin);
+    context.projections.reset(context.projectionOrigin);
 }

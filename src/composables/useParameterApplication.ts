@@ -9,6 +9,7 @@ import type {
     ViewerView,
     VisibleGraphs,
     VisibleProjections,
+    RenderAxes,
 } from '../parameters/schema';
 import type { AttractorSimulation } from '../simulation/engine';
 import type { PaletteUpdate } from './useViewerPalettes';
@@ -28,6 +29,8 @@ interface ParameterRefs {
     graphs: Ref<VisibleGraphs>;
     projections: Ref<VisibleProjections>;
     customStart: Ref<PolynomialStart>;
+    customDimensions: Ref<number>;
+    renderAxes: Ref<RenderAxes>;
 }
 
 interface ApplicationOptions {
@@ -70,9 +73,13 @@ export function useParameterApplication(
                 customPalette,
                 trajectory: value.trajectory,
                 view: value.view,
-                graphs: { ...value.graphs },
-                projections: { ...value.projections },
+                graphs: [...value.graphs],
+                projections: value.projections.map(pair => [...pair]),
                 customStart: [...value.customStart],
+                dimensions: value.attractor === 'custom'
+                    ? value.customDimensions
+                    : 3,
+                axes: [...value.renderAxes],
             });
         if (!applied) {
             onResult?.(false);
@@ -93,9 +100,11 @@ export function useParameterApplication(
         options.refs.singleColor.value = value.singleColor;
         options.refs.trajectory.value = value.trajectory;
         options.refs.view.value = value.view;
-        options.refs.graphs.value = { ...value.graphs };
-        options.refs.projections.value = { ...value.projections };
+        options.refs.graphs.value = [...value.graphs];
+        options.refs.projections.value = value.projections.map(pair => [...pair]);
         options.refs.customStart.value = [...value.customStart];
+        options.refs.customDimensions.value = value.customDimensions;
+        options.refs.renderAxes.value = [...value.renderAxes];
         options.persist();
         onResult?.(true);
     };

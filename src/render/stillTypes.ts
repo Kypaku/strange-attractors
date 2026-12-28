@@ -2,6 +2,7 @@ import type { AttractorKey, AttractorParameters } from '../attractors/definition
 import type { PolynomialStart } from '../attractors/equation/polynomial';
 import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
 import type { TrajectoryMode } from '../parameters/schema';
+import type { RenderAxes } from '../parameters/schema';
 
 export type StillSizePreset = 'window' | '1080p' | '4k' | 'square' | 'custom';
 
@@ -29,6 +30,8 @@ export interface StillRenderSource {
     attractor: AttractorKey;
     parameters: AttractorParameters;
     dt: number;
+    dimensions: number;
+    axes: RenderAxes;
     origin: PolynomialStart;
     starts: PolynomialStart[];
     camera: StillCameraSnapshot;

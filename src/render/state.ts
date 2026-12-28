@@ -4,12 +4,15 @@ import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
 import type {
     TrajectoryMode,
     ViewerView,
+    RenderAxes,
     VisibleGraphs,
     VisibleProjections,
 } from '../parameters/schema';
 
 export interface SimulationState {
     key: AttractorKey;
+    dimensions: number;
+    axes: RenderAxes;
     parameters: AttractorParameters;
     dt: number;
     count: number;
@@ -28,6 +31,8 @@ export interface SimulationState {
 
 export interface SimulationOptions {
     attractor: AttractorKey;
+    dimensions: number;
+    axes: RenderAxes;
     parameters: AttractorParameters;
     dt: number;
     count: number;
@@ -53,6 +58,8 @@ export function createSimulationState(
 ): SimulationState {
     return {
         key: options.attractor,
+        dimensions: options.dimensions,
+        axes: [options.axes[0], options.axes[1], options.axes[2]],
         parameters: { ...options.parameters },
         dt: options.dt,
         count: options.count,
@@ -64,8 +71,10 @@ export function createSimulationState(
         customPalette: options.customPalette,
         trajectory: options.trajectory,
         view: options.view,
-        graphs: { ...options.graphs },
-        projections: { ...options.projections },
+        graphs: [...options.graphs],
+        projections: options.projections.map(
+            (pair) => [pair[0], pair[1]],
+        ),
         customStart: [...options.customStart],
     };
 }

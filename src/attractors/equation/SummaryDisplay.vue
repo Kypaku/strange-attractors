@@ -10,6 +10,7 @@ defineProps<{
     definition: AttractorDefinition;
     parameters: AttractorParameters;
     diagnostic: SimulationDiagnostic;
+    dimensions: number;
 }>();
 </script>
 
@@ -18,6 +19,7 @@ defineProps<{
         v-if="custom"
         :parameters="parameters"
         :diagnostic="diagnostic"
+        :dimensions="dimensions"
     />
     <div v-else id="eq">
         <span class="nm">{{ t(definition.name) }}</span>

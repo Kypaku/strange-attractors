@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { ATTRACTOR_KEYS, ATTRACTORS } from '../../attractors/definitions';
+import { ATTRACTORS } from '../../attractors/definitions';
 import type { AttractorKey } from '../../attractors/definitions';
 import { t } from '../../i18n/index';
 import type { LanguagePreference } from '../../i18n/index';
@@ -12,7 +12,6 @@ import {
     DEFAULT_DT,
     DEFAULT_PARTICLE_COUNT,
     DEFAULT_TAIL,
-    isFiniteNumber,
     isParticleCount,
     isPositiveDt,
     isTailLength,
@@ -22,6 +21,7 @@ import type {
     TrajectoryMode,
     ViewerParameters,
     ViewerView,
+    RenderAxes,
     VisibleGraphs,
     VisibleProjections,
 } from '../../parameters/schema';
@@ -30,8 +30,8 @@ import ViewerDialogs from '../dialogs/ViewerDialogs.vue';
 import PaletteSelect from '../palettes/SelectionPicker.vue';
 import SliderControl from './RangeSlider.vue';
 import TrajectoryControl from './TrajectoryMode.vue';
-import ViewControl from './ViewPicker.vue';
-import EquationDialog from '../../attractors/equation/EditorDialog.vue';
+import ViewerSelectionControls from './ViewerSelectionControls.vue';
+import ModelParameterControls from './ModelParameterControls.vue';
 import SummaryDisplay from '../../attractors/equation/SummaryDisplay.vue';
 import type { PolynomialStart } from '../../attractors/equation/polynomial';
 import type { SimulationDiagnostic } from '../../simulation/engine';
@@ -58,6 +58,8 @@ const props = defineProps<{
     language: LanguagePreference;
     frameRateLimit: number;
     customStart: PolynomialStart; allParameters: AttractorParameterValues;
+    customDimensions: number;
+    renderAxes: RenderAxes;
     diagnostic: SimulationDiagnostic;
     getRenderSource: () => StillRenderSource | null;
 }>();
@@ -78,6 +80,7 @@ const emit = defineEmits<{
     'update:singleColor': [value: string];
     'update:trajectory': [value: TrajectoryMode];
     'update:view': [value: ViewerView];
+    'update:axes': [value: RenderAxes];
     'update:graphs': [value: VisibleGraphs];
     'update:projections': [value: VisibleProjections];
     saveParameters: [];
@@ -96,6 +99,9 @@ const emit = defineEmits<{
 }>();
 
 const definition = computed(() => ATTRACTORS[props.attractor]);
+const dimensions = computed(() =>
+    props.attractor === 'custom' ? props.customDimensions : 3,
+);
 </script>
 
 <template>
@@ -105,49 +111,29 @@ const definition = computed(() => ATTRACTORS[props.attractor]);
             {{ t('Interactive visualization · fourth-order Runge–Kutta method') }}
         </div>
 
-        <div class="sec">{{ t('System') }}</div>
-        <select
-            id="attractor"
-            :value="attractor"
-            @change="emit('update:attractor', ($event.target as HTMLSelectElement).value as AttractorKey)"
-        >
-            <option v-for="key in ATTRACTOR_KEYS" :key="key" :value="key">
-                {{ t(ATTRACTORS[key].name) }}
-            </option>
-        </select>
-
-        <ViewControl
+        <ViewerSelectionControls
+            :attractor="attractor"
             :view="view"
+            :dimensions="dimensions"
+            :axes="renderAxes"
             :graphs="graphs"
             :projections="projections"
-            @update:view="emit('update:view', $event)"
-            @update:graphs="emit('update:graphs', $event)"
-            @update:projections="emit('update:projections', $event)"
+            @attractor="emit('update:attractor', $event)"
+            @view="emit('update:view', $event)"
+            @axes="emit('update:axes', $event)"
+            @graphs="emit('update:graphs', $event)"
+            @projections="emit('update:projections', $event)"
         />
 
-        <div class="sec">{{ t('Parameters') }}</div>
-        <div id="params">
-            <EquationDialog
-                v-if="attractor === 'custom'"
-                :parameters="parameters"
-                :start="customStart"
-                :source-parameters="allParameters"
-                @apply="(value, start) => emit('update:customEquation', value, start)"
-            />
-            <SliderControl
-                v-for="parameter in definition.spec"
-                :id="`parameter-${parameter.key}`"
-                :key="parameter.key"
-                :label="parameter.label"
-                :model-value="parameters[parameter.key]"
-                :min="parameter.min"
-                :max="parameter.max"
-                :step="parameter.step"
-                :default-value="parameter.defaultValue"
-                :is-valid="isFiniteNumber"
-                @update:model-value="emit('update:parameter', parameter.key, $event)"
-            />
-        </div>
+        <ModelParameterControls
+            :custom="attractor === 'custom'"
+            :definition="definition"
+            :parameters="parameters"
+            :custom-start="customStart"
+            :all-parameters="allParameters"
+            @custom-equation="(value, start) => emit('update:customEquation', value, start)"
+            @parameter="(key, value) => emit('update:parameter', key, value)"
+        />
 
         <div class="sec">{{ t('Simulation') }}</div>
         <PaletteSelect
@@ -229,6 +215,7 @@ const definition = computed(() => ATTRACTORS[props.attractor]);
             :custom="attractor === 'custom'"
             :definition="definition"
             :parameters="parameters"
+            :dimensions="dimensions"
             :diagnostic="diagnostic"
         />
     </div>

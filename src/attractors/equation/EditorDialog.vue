@@ -1,23 +1,24 @@
 <script setup lang="ts">
-import { nextTick, ref } from 'vue';
+import { computed, nextTick, ref } from 'vue';
 import { parseNumberInput } from '../../components/controls/numberInput';
 import { ATTRACTORS } from '../definitions';
 import type { AttractorParameters } from '../definitions';
 import { t } from '../../i18n/index';
 import type { AttractorParameterValues } from '../../parameters/schema';
-import type { PolynomialStart } from './polynomial';
 import {
-    POLYNOMIAL_AXES,
-    POLYNOMIAL_TERMS,
-    coefficientKey,
-    customPolynomial,
+    customDimensions,
     halvorsenPolynomial,
+    hyperchaoticRosslerPolynomial,
     lorenzPolynomial,
     rosslerPolynomial,
+    vanDerPolPolynomial,
+    variableName,
 } from './polynomial';
+import type { PolynomialStart } from './polynomial';
 import { useCoefficientDraft } from './draft';
 import EquationRow from './EquationRow.vue';
 import InlineNumberField from './InlineNumberField.vue';
+import DimensionSelector from './DimensionSelector.vue';
 
 const props = defineProps<{
     parameters: AttractorParameters;
@@ -32,10 +33,13 @@ const emit = defineEmits<{
 const trigger = ref<HTMLButtonElement | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
 const coefficientDraft = useCoefficientDraft(props.parameters);
-const draft = coefficientDraft.draft;
-const negative = coefficientDraft.negative;
-const active = coefficientDraft.active;
+const dimensions = coefficientDraft.dimensions;
 const draftStart = ref<string[]>([]);
+const customDimensionsMode = ref(false);
+const error = ref('');
+const visibleAxes = computed(() =>
+    Array.from({ length: dimensions.value }, (_, index) => index),
+);
 let pointerStartedOnBackdrop = false;
 
 function text(value: number): string {
@@ -45,6 +49,8 @@ function text(value: number): string {
 function resetDraft(): void {
     coefficientDraft.set(props.parameters);
     draftStart.value = props.start.map(text);
+    customDimensionsMode.value = dimensions.value > 6;
+    error.value = '';
 }
 
 resetDraft();
@@ -53,7 +59,7 @@ async function open(): Promise<void> {
     resetDraft();
     dialog.value?.showModal();
     await nextTick();
-    dialog.value?.querySelector<HTMLInputElement>('input')?.focus();
+    dialog.value?.querySelector<HTMLInputElement>('input, select')?.focus();
 }
 
 function close(): void {
@@ -83,44 +89,68 @@ function onPointerDown(event: PointerEvent): void {
 }
 
 function onClick(event: MouseEvent): void {
-    if (pointerStartedOnBackdrop && isBackdrop(event)) {
-        close();
-    }
+    if (pointerStartedOnBackdrop && isBackdrop(event)) close();
     pointerStartedOnBackdrop = false;
 }
 
-function apply(): void {
-    const values = coefficientDraft.resolve(parse);
-    const start = draftStart.value.map(parse);
-    if (values.some(value => value === null) || start.some(value => value === null)) {
-        return;
+function resize(next: number): void {
+    if (!Number.isInteger(next) || next < 2) return;
+    const previous = dimensions.value;
+    try {
+        while (draftStart.value.length < next) draftStart.value.push('0');
+        if (!coefficientDraft.resize(next)) throw new Error('dimensions');
+        error.value = '';
+    } catch {
+        draftStart.value.length = Math.min(draftStart.value.length, previous);
+        coefficientDraft.resize(previous);
+        error.value = t('The browser could not allocate this many dimensions.');
     }
-    const parameters = customPolynomial();
-    POLYNOMIAL_TERMS.forEach((term, termIndex) => {
-        POLYNOMIAL_AXES.forEach((axis, axisIndex) => {
-            parameters[coefficientKey(axis, term.key)] =
-                values[termIndex * 3 + axisIndex] as number;
-        });
-    });
-    emit('apply', parameters, start as PolynomialStart);
+}
+
+function chooseDimensions(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    customDimensionsMode.value = value === 'other';
+    if (value !== 'other') resize(Number(value));
+}
+
+function apply(): void {
+    const parameters = coefficientDraft.resolve(parse);
+    const start = draftStart.value
+        .slice(0, dimensions.value)
+        .map(parse);
+    if (!parameters || start.some(value => value === null)) return;
+    emit('apply', parameters, start as number[]);
     close();
 }
 
 function fillFrom(event: Event): void {
     const select = event.target as HTMLSelectElement;
-    const key = select.value;
     const source = props.sourceParameters;
     let parameters: AttractorParameters | null = null;
-    if (key === 'lorenz') parameters = lorenzPolynomial(source.lorenz);
-    if (key === 'rossler') parameters = rosslerPolynomial(source.rossler);
-    if (key === 'halvorsen') parameters = halvorsenPolynomial(source.halvorsen);
+    let start: readonly number[] = [];
+    if (select.value === 'lorenz') {
+        parameters = lorenzPolynomial(source.lorenz);
+        start = ATTRACTORS.lorenz.start;
+    } else if (select.value === 'rossler') {
+        parameters = rosslerPolynomial(source.rossler);
+        start = ATTRACTORS.rossler.start;
+    } else if (select.value === 'halvorsen') {
+        parameters = halvorsenPolynomial(source.halvorsen);
+        start = ATTRACTORS.halvorsen.start;
+    } else if (select.value === 'van-der-pol') {
+        parameters = vanDerPolPolynomial();
+        start = [0.1, 0];
+    } else if (select.value === 'hyperchaotic-rossler') {
+        parameters = hyperchaoticRosslerPolynomial();
+        start = [-10, -6, 0, 10];
+    }
     if (!parameters) return;
     coefficientDraft.set(parameters);
-    draftStart.value = ATTRACTORS[key as 'lorenz' | 'rossler' | 'halvorsen']
-        .start.map(text);
+    draftStart.value = start.map(text);
+    customDimensionsMode.value = customDimensions(parameters) > 6;
+    error.value = '';
     select.value = '';
 }
-
 </script>
 
 <template>
@@ -133,7 +163,6 @@ function fillFrom(event: Event): void {
     >
         {{ t('Edit equation…') }}
     </button>
-
     <dialog
         ref="dialog"
         class="settings-dialog equation-dialog"
@@ -151,6 +180,13 @@ function fillFrom(event: Event): void {
                 @click="close"
             >×</button>
         </div>
+        <DimensionSelector
+            :dimensions="dimensions"
+            :custom="customDimensionsMode"
+            :error="error"
+            @choose="chooseDimensions"
+            @resize="resize"
+        />
         <div class="equation-tools">
             <label for="equation-fill">{{ t('Fill from') }}</label>
             <select id="equation-fill" @change="fillFrom">
@@ -158,18 +194,22 @@ function fillFrom(event: Event): void {
                 <option value="lorenz">{{ t('Lorenz') }}</option>
                 <option value="rossler">{{ t('Rössler') }}</option>
                 <option value="halvorsen">{{ t('Halvorsen') }}</option>
+                <option value="van-der-pol">{{ t('Van der Pol (2D)') }}</option>
+                <option value="hyperchaotic-rossler">
+                    {{ t('Hyperchaotic Rössler (4D)') }}
+                </option>
             </select>
-            <button type="button" @click="coefficientDraft.clear">{{ t('Clear') }}</button>
+            <button type="button" @click="coefficientDraft.clear">
+                {{ t('Clear') }}
+            </button>
         </div>
         <div class="equation-editor">
             <EquationRow
-                v-for="(axis, axisIndex) in POLYNOMIAL_AXES"
+                v-for="axis in visibleAxes"
                 :key="axis"
                 :axis="axis"
-                :axis-index="axisIndex"
-                :draft="draft"
-                :negative="negative"
-                :active="active"
+                :dimensions="dimensions"
+                :terms="coefficientDraft.present(axis)"
                 @input="coefficientDraft.input"
                 @focus="coefficientDraft.focus"
                 @blur="coefficientDraft.blur"
@@ -180,14 +220,11 @@ function fillFrom(event: Event): void {
         </div>
         <div class="equation-start">
             <span>{{ t('Start point') }}</span>
-            <label
-                v-for="(axis, index) in ['x₀', 'y₀', 'z₀']"
-                :key="axis"
-            >
-                <span>{{ axis }} =</span>
+            <label v-for="index in visibleAxes" :key="index">
+                <span>{{ variableName(index) }}₀ =</span>
                 <InlineNumberField
                     :value="draftStart[index]"
-                    :label="axis"
+                    :label="`${variableName(index)}₀`"
                     :invalid="invalid(draftStart[index])"
                     @input="draftStart[index] = $event"
                 />

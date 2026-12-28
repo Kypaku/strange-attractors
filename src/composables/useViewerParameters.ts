@@ -10,6 +10,7 @@ import type {
     ViewerView,
     VisibleGraphs,
     VisibleProjections,
+    RenderAxes,
 } from '../parameters/schema';
 import type { AttractorSimulation } from '../simulation/engine';
 import { usePersistedUpdate } from './usePersistedUpdate';
@@ -29,6 +30,8 @@ interface ViewerParameterRefs {
     graphs: Ref<VisibleGraphs>;
     projections: Ref<VisibleProjections>;
     customStart: Ref<PolynomialStart>;
+    customDimensions: Ref<number>;
+    renderAxes: Ref<RenderAxes>;
 }
 
 interface ViewerParameterOptions {
@@ -85,10 +88,12 @@ export function useViewerParameters(options: ViewerParameterOptions) {
             singleColor: refs.singleColor.value,
             trajectory: refs.trajectory.value,
             view: refs.view.value,
-            graphs: { ...refs.graphs.value },
-            projections: { ...refs.projections.value },
+            graphs: [...refs.graphs.value],
+            projections: refs.projections.value.map(pair => [...pair]),
             customPalette: options.currentPalette(),
             customStart: [...refs.customStart.value],
+            customDimensions: refs.customDimensions.value,
+            renderAxes: [...refs.renderAxes.value],
         };
     }
 

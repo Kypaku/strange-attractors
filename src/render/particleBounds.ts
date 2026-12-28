@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import type { Vector3Tuple } from '../attractors/integration';
+import type { RenderAxes } from '../parameters/schema';
+import { projectedCoordinate } from '../simulation/helpers/axes';
 
 export class ParticleBounds {
     readonly box = new THREE.Box3();
@@ -9,12 +10,16 @@ export class ParticleBounds {
     }
 
     expand(
-        state: Vector3Tuple,
-        origin: Vector3Tuple,
+        state: ArrayLike<number>,
+        origin: readonly number[],
+        axes: RenderAxes,
     ): void {
-        const x = state[0] - origin[0];
-        const y = state[1] - origin[1];
-        const z = state[2] - origin[2];
+        const x = projectedCoordinate(state, axes[0])
+            - projectedCoordinate(origin, axes[0]);
+        const y = projectedCoordinate(state, axes[1])
+            - projectedCoordinate(origin, axes[1]);
+        const z = projectedCoordinate(state, axes[2])
+            - projectedCoordinate(origin, axes[2]);
         this.box.min.x = Math.min(this.box.min.x, x);
         this.box.min.y = Math.min(this.box.min.y, y);
         this.box.min.z = Math.min(this.box.min.z, z);

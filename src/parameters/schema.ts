@@ -1,5 +1,10 @@
 import { ATTRACTOR_KEYS, ATTRACTORS } from '../attractors/definitions';
 import type { AttractorKey, AttractorParameters } from '../attractors/definitions';
+import {
+    DEFAULT_CUSTOM_START,
+    customDimensions,
+} from '../attractors/equation/polynomial';
+import type { PolynomialStart } from '../attractors/equation/polynomial';
 import { normalizeCustomPalette } from '../palettes/custom';
 import {
     DEFAULT_PALETTE,
@@ -8,10 +13,6 @@ import {
     isSingleColor,
 } from '../palettes/catalog';
 import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
-import {
-    DEFAULT_CUSTOM_START,
-} from '../attractors/equation/polynomial';
-import type { PolynomialStart } from '../attractors/equation/polynomial';
 
 export const PARAMETERS_FORMAT = 'strange-attractors';
 export const PARAMETERS_FORMAT_VERSION = 1;
@@ -19,10 +20,11 @@ export const PARAMETERS_FORMAT_VERSION = 1;
 export type AttractorParameterValues = Record<AttractorKey, AttractorParameters>;
 export type TrajectoryMode = 'lines' | 'points';
 export type ViewerView = '3d' | '2d' | '1d';
-export type GraphAxis = 'x' | 'y' | 'z';
-export type VisibleGraphs = Record<GraphAxis, boolean>;
-export type ProjectionKey = 'xy' | 'xz' | 'yz';
-export type VisibleProjections = Record<ProjectionKey, boolean>;
+export type GraphAxis = number;
+export type VisibleGraphs = number[];
+export type ProjectionKey = string;
+export type VisibleProjections = Array<[number, number]>;
+export type RenderAxes = [number, number, number];
 
 export interface ViewerParameters {
     attractor: AttractorKey;
@@ -40,6 +42,8 @@ export interface ViewerParameters {
     customPalette?: CustomPalette;
     coordinateGrid: boolean;
     customStart: PolynomialStart;
+    customDimensions: number;
+    renderAxes: RenderAxes;
 }
 
 interface ParameterFile {
@@ -53,16 +57,9 @@ export const DEFAULT_PARTICLE_COUNT = 8;
 export const DEFAULT_TAIL = 1500;
 export const DEFAULT_TRAJECTORY: TrajectoryMode = 'lines';
 export const DEFAULT_VIEW: ViewerView = '3d';
-export const DEFAULT_GRAPHS: VisibleGraphs = {
-    x: true,
-    y: true,
-    z: true,
-};
-export const DEFAULT_PROJECTIONS: VisibleProjections = {
-    xy: true,
-    xz: true,
-    yz: true,
-};
+export const DEFAULT_GRAPHS: VisibleGraphs = [0, 1, 2];
+export const DEFAULT_PROJECTIONS: VisibleProjections = [[0, 1], [0, 2], [1, 2]];
+export const DEFAULT_RENDER_AXES: RenderAxes = [0, 1, 2];
 
 export function isFiniteNumber(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
@@ -93,48 +90,92 @@ export function isViewerView(value: unknown): value is ViewerView {
     return value === '3d' || value === '2d' || value === '1d';
 }
 
-function normalizeGraphs(value: unknown): VisibleGraphs {
-    if (!isRecord(value)) {
-        return { ...DEFAULT_GRAPHS };
-    }
-    const graphs = {
-        x: typeof value.x === 'boolean' ? value.x : DEFAULT_GRAPHS.x,
-        y: typeof value.y === 'boolean' ? value.y : DEFAULT_GRAPHS.y,
-        z: typeof value.z === 'boolean' ? value.z : DEFAULT_GRAPHS.z,
-    };
-    return graphs.x || graphs.y || graphs.z
-        ? graphs
-        : { ...DEFAULT_GRAPHS };
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function normalizeProjections(value: unknown): VisibleProjections {
-    if (!isRecord(value)) {
-        return { ...DEFAULT_PROJECTIONS };
+function validDimension(value: unknown): value is number {
+    return isFiniteNumber(value) && Number.isInteger(value) && value >= 2;
+}
+
+function defaultPairs(dimensions: number): VisibleProjections {
+    return dimensions < 3 ? [[0, 1]] : DEFAULT_PROJECTIONS.map(pair => [...pair]);
+}
+
+function normalizeGraphs(value: unknown, dimensions: number): VisibleGraphs {
+    let graphs: number[];
+    if (Array.isArray(value)) {
+        graphs = value.filter(
+            (item): item is number =>
+                Number.isInteger(item) && item >= 0 && item < dimensions,
+        );
+    } else if (isRecord(value)) {
+        graphs = ['x', 'y', 'z'].flatMap((axis, index) =>
+            value[axis] === true && index < dimensions ? [index] : [],
+        );
+    } else {
+        graphs = DEFAULT_GRAPHS.filter(axis => axis < dimensions);
     }
-    const projections = {
-        xy: typeof value.xy === 'boolean'
-            ? value.xy
-            : DEFAULT_PROJECTIONS.xy,
-        xz: typeof value.xz === 'boolean'
-            ? value.xz
-            : DEFAULT_PROJECTIONS.xz,
-        yz: typeof value.yz === 'boolean'
-            ? value.yz
-            : DEFAULT_PROJECTIONS.yz,
-    };
-    return projections.xy || projections.xz || projections.yz
-        ? projections
-        : { ...DEFAULT_PROJECTIONS };
+    return graphs.length > 0 ? [...new Set(graphs)] : [0];
+}
+
+function normalizePair(value: unknown, dimensions: number): [number, number] | null {
+    if (Array.isArray(value)
+        && value.length === 2
+        && Number.isInteger(value[0])
+        && Number.isInteger(value[1])
+        && value[0] >= 0
+        && value[1] >= 0
+        && value[0] < dimensions
+        && value[1] < dimensions
+        && value[0] !== value[1]
+    ) {
+        return [value[0], value[1]];
+    }
+    return null;
+}
+
+function normalizeProjections(
+    value: unknown,
+    dimensions: number,
+): VisibleProjections {
+    let pairs: VisibleProjections = [];
+    if (Array.isArray(value)) {
+        for (const candidate of value) {
+            const pair = normalizePair(candidate, dimensions);
+            if (pair && !pairs.some(item => item[0] === pair[0] && item[1] === pair[1])) {
+                pairs.push(pair);
+            }
+        }
+    } else if (isRecord(value)) {
+        const legacy: Readonly<Record<string, [number, number]>> = {
+            xy: [0, 1],
+            xz: [0, 2],
+            yz: [1, 2],
+        };
+        pairs = Object.keys(legacy).filter(key => value[key] === true)
+            .map(key => legacy[key])
+            .filter(pair => pair[0] < dimensions && pair[1] < dimensions);
+    }
+    return pairs.length > 0 ? pairs : defaultPairs(dimensions);
+}
+
+function normalizeAxes(value: unknown, dimensions: number): RenderAxes {
+    if (!Array.isArray(value)) return [...DEFAULT_RENDER_AXES];
+    const axes = DEFAULT_RENDER_AXES.map((_fallback, index) =>
+        Number.isInteger(value[index])
+            && value[index] >= 0
+            && value[index] < dimensions
+            ? value[index]
+            : index,
+    ) as RenderAxes;
+    return axes;
 }
 
 export function createDefaultParameters(): ViewerParameters {
     const attractorParameters = Object.fromEntries(
-        ATTRACTOR_KEYS.map((key) => [
-            key,
-            { ...ATTRACTORS[key].parameters },
-        ]),
+        ATTRACTOR_KEYS.map((key) => [key, { ...ATTRACTORS[key].parameters }]),
     ) as AttractorParameterValues;
-
     return {
         attractor: 'lorenz',
         attractorParameters,
@@ -147,49 +188,51 @@ export function createDefaultParameters(): ViewerParameters {
         singleColor: DEFAULT_SINGLE_COLOR,
         trajectory: DEFAULT_TRAJECTORY,
         view: DEFAULT_VIEW,
-        graphs: { ...DEFAULT_GRAPHS },
-        projections: { ...DEFAULT_PROJECTIONS },
-        customStart: [...DEFAULT_CUSTOM_START] as PolynomialStart,
+        graphs: [...DEFAULT_GRAPHS],
+        projections: DEFAULT_PROJECTIONS.map(pair => [...pair]),
+        customStart: [...DEFAULT_CUSTOM_START],
+        customDimensions: 3,
+        renderAxes: [...DEFAULT_RENDER_AXES],
     };
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
-function normalizeCustomStart(value: unknown): PolynomialStart {
+function normalizeCustomStart(
+    value: unknown,
+    dimensions: number,
+): PolynomialStart {
     const defaults = DEFAULT_CUSTOM_START;
-    if (Array.isArray(value)) {
-        return [0, 1, 2].map((index) =>
-            isFiniteNumber(value[index]) ? value[index] : defaults[index],
-        ) as PolynomialStart;
-    }
-    return [...defaults] as PolynomialStart;
+    const result = Array.from({ length: dimensions }, (_, index) => {
+        if (Array.isArray(value) && isFiniteNumber(value[index])) return value[index];
+        return defaults[index] ?? 0;
+    });
+    return result;
 }
 
 function normalizeAttractorParameters(
     value: unknown,
     key: AttractorKey,
+    dimensions: number,
 ): AttractorParameters {
     const defaults = ATTRACTORS[key].parameters;
-    const stored = isRecord(value) ? value : {};
-    const parameters: AttractorParameters = {};
-    for (const spec of ATTRACTORS[key].spec) {
-        const parameter = stored[spec.key];
-        parameters[spec.key] = isFiniteNumber(parameter)
-            ? parameter
-            : defaults[spec.key];
-    }
-    if (key === 'custom') {
-        const custom: AttractorParameters = {};
-        for (const coefficient of Object.keys(defaults)) {
-            custom[coefficient] = isFiniteNumber(stored[coefficient])
-                ? stored[coefficient]
-                : defaults[coefficient];
+    const hasStoredValue = isRecord(value);
+    const stored = hasStoredValue ? value : {};
+    if (key !== 'custom') {
+        const parameters: AttractorParameters = {};
+        for (const spec of ATTRACTORS[key].spec) {
+            const candidate = stored[spec.key];
+            parameters[spec.key] = isFiniteNumber(candidate)
+                ? candidate
+                : defaults[spec.key];
         }
-        return custom;
+        return parameters;
     }
-    return parameters;
+    const custom: AttractorParameters = { __dimensions: dimensions };
+    for (const [coefficient, number] of Object.entries(stored)) {
+        if (coefficient !== '__dimensions' && isFiniteNumber(number)) {
+            custom[coefficient] = number;
+        }
+    }
+    return hasStoredValue ? custom : { ...defaults };
 }
 
 export function normalizeStoredParameters(value: unknown): ViewerParameters {
@@ -198,17 +241,25 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
     const storedAttractors = isRecord(stored.attractorParameters)
         ? stored.attractorParameters
         : {};
+    const storedCustom = isRecord(storedAttractors.custom)
+        ? storedAttractors.custom
+        : {};
+    const dimensions = validDimension(stored.customDimensions)
+        ? stored.customDimensions
+        : validDimension(storedCustom.__dimensions)
+            ? storedCustom.__dimensions
+            : customDimensions(defaults.attractorParameters.custom);
     const attractorParameters = Object.fromEntries(
         ATTRACTOR_KEYS.map((key) => [
             key,
-            normalizeAttractorParameters(storedAttractors[key], key),
+            normalizeAttractorParameters(storedAttractors[key], key, dimensions),
         ]),
     ) as AttractorParameterValues;
-
+    const attractor = isAttractorKey(stored.attractor)
+        ? stored.attractor
+        : defaults.attractor;
     return {
-        attractor: isAttractorKey(stored.attractor)
-            ? stored.attractor
-            : defaults.attractor,
+        attractor,
         attractorParameters,
         dt: isPositiveDt(stored.dt) ? stored.dt : defaults.dt,
         particleCount: isParticleCount(stored.particleCount)
@@ -233,10 +284,12 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
                 ? stored.trajectoryMode
                 : defaults.trajectory,
         view: isViewerView(stored.view) ? stored.view : defaults.view,
-        graphs: normalizeGraphs(stored.graphs),
-        projections: normalizeProjections(stored.projections),
+        graphs: normalizeGraphs(stored.graphs, dimensions),
+        projections: normalizeProjections(stored.projections, dimensions),
         customPalette: normalizeCustomPalette(stored.customPalette) ?? undefined,
-        customStart: normalizeCustomStart(stored.customStart),
+        customStart: normalizeCustomStart(stored.customStart, dimensions),
+        customDimensions: dimensions,
+        renderAxes: normalizeAxes(stored.renderAxes, dimensions),
     };
 }
 

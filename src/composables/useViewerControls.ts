@@ -6,6 +6,7 @@ import type {
     ViewerView,
     VisibleGraphs,
     VisibleProjections,
+    RenderAxes,
 } from '../parameters/schema';
 import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
 import type { PolynomialStart } from '../attractors/equation/polynomial';
@@ -14,6 +15,8 @@ import type { AttractorSimulation } from '../simulation/engine';
 interface ViewerControlOptions {
     attractorParameters: AttractorParameterValues;
     customStart: Ref<PolynomialStart>;
+    customDimensions: Ref<number>;
+    renderAxes: Ref<RenderAxes>;
     coordinateGrid: Ref<boolean>;
     palette: Ref<PaletteSelection>;
     singleColor: Ref<string>;
@@ -36,7 +39,33 @@ export function useViewerControls(options: ViewerControlOptions) {
     ): void {
         options.attractorParameters.custom = { ...value };
         options.customStart.value = [...start];
-        options.simulation()?.setCustomEquation(value, start);
+        const dimensions = Math.max(2, value.__dimensions ?? 3);
+        options.customDimensions.value = dimensions;
+        options.graphs.value = options.graphs.value.filter(
+            axis => axis < dimensions,
+        );
+        if (dimensions >= 3 && options.graphs.value.length < 3) {
+            options.graphs.value = [0, 1, 2];
+        } else if (options.graphs.value.length === 0) {
+            options.graphs.value = [0];
+        }
+        options.projections.value = options.projections.value.filter(
+            pair => pair[0] < dimensions && pair[1] < dimensions,
+        );
+        if (dimensions >= 3 && options.projections.value.length < 3) {
+            options.projections.value = [[0, 1], [0, 2], [1, 2]];
+        } else if (options.projections.value.length === 0) {
+            options.projections.value = dimensions === 2
+                ? [[0, 1]]
+                : [[0, 1], [0, 2], [1, 2]];
+        }
+        options.renderAxes.value = options.renderAxes.value.map((axis, index) =>
+            axis < dimensions ? axis : index,
+        ) as RenderAxes;
+        options.simulation()?.setCustomEquation(value, start, dimensions);
+        options.simulation()?.setGraphs(options.graphs.value);
+        options.simulation()?.setProjections(options.projections.value);
+        options.simulation()?.setAxes(options.renderAxes.value);
         options.persist();
     }
 
@@ -63,20 +92,26 @@ export function useViewerControls(options: ViewerControlOptions) {
     }
 
     function updateGraphs(value: VisibleGraphs): void {
-        if (!value.x && !value.y && !value.z) {
+        if (value.length === 0) {
             return;
         }
-        options.graphs.value = { ...value };
+        options.graphs.value = [...value];
         options.simulation()?.setGraphs(options.graphs.value);
         options.persist();
     }
 
     function updateProjections(value: VisibleProjections): void {
-        if (!value.xy && !value.xz && !value.yz) {
+        if (value.length === 0) {
             return;
         }
-        options.projections.value = { ...value };
+        options.projections.value = value.map(pair => [...pair]);
         options.simulation()?.setProjections(options.projections.value);
+        options.persist();
+    }
+
+    function updateAxes(value: RenderAxes): void {
+        options.renderAxes.value = [...value];
+        options.simulation()?.setAxes(options.renderAxes.value);
         options.persist();
     }
 
@@ -108,6 +143,7 @@ export function useViewerControls(options: ViewerControlOptions) {
         updateView,
         updateGraphs,
         updateProjections,
+        updateAxes,
         updateFrameRateLimit,
         restoreParameters,
         togglePause,

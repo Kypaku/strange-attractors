@@ -1,51 +1,39 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue';
 import { parseNumberInput } from '../../components/controls/numberInput';
-import type { PolynomialAxis, PolynomialTerm } from './polynomial';
-import { POLYNOMIAL_TERMS } from './polynomial';
+import type { DraftTerm } from './draft';
+import { variableName } from './polynomial';
+import type { PolynomialTerm } from './polynomial';
 import TermField from './TermField.vue';
 import TermPicker from './TermPicker.vue';
 
 const props = defineProps<{
-    axis: PolynomialAxis;
-    axisIndex: number;
-    draft: string[][];
-    negative: boolean[][];
-    active: boolean[][];
+    axis: number;
+    dimensions: number;
+    terms: DraftTerm[];
 }>();
 
 const emit = defineEmits<{
-    input: [term: number, axis: number, value: string];
-    focus: [term: number, axis: number];
-    blur: [term: number, axis: number];
-    toggleSign: [term: number, axis: number];
-    remove: [term: number, axis: number];
-    add: [term: number, axis: number];
+    input: [axis: number, key: string, value: string];
+    focus: [axis: number, key: string];
+    blur: [axis: number, key: string];
+    toggleSign: [axis: number, key: string];
+    remove: [axis: number, term: PolynomialTerm];
+    add: [axis: number, term: PolynomialTerm];
 }>();
 
 const expression = ref<HTMLElement | null>(null);
-const equationLabel = computed(() => `${props.axis === 'dx' ? 'dx' : props.axis === 'dy' ? 'dy' : 'dz'}/dt`);
-const presentTerms = computed(() => POLYNOMIAL_TERMS.filter(
-    (_term, termIndex) => props.active[termIndex][props.axisIndex],
-));
-const missingTerms = computed(() => POLYNOMIAL_TERMS.filter(
-    (_term, termIndex) => !props.active[termIndex][props.axisIndex],
-));
-
-function termIndex(term: PolynomialTerm): number {
-    return POLYNOMIAL_TERMS.indexOf(term);
-}
+const equationLabel = computed(() => `d${variableName(props.axis)}/dt`);
 
 function invalid(value: string): boolean {
     return value.trim().length > 0 && parseNumberInput(value) === null;
 }
 
 async function add(term: PolynomialTerm): Promise<void> {
-    const index = termIndex(term);
-    emit('add', index, props.axisIndex);
+    emit('add', props.axis, term);
     await nextTick();
     expression.value?.querySelector<HTMLInputElement>(
-        `[data-term-id="${term.key}"] input`,
+        `[data-term-id="${CSS.escape(term.key)}"] input`,
     )?.focus();
 }
 </script>
@@ -54,26 +42,26 @@ async function add(term: PolynomialTerm): Promise<void> {
     <div class="equation-line">
         <span class="equation-line__left">{{ equationLabel }} =</span>
         <div ref="expression" class="equation-expression">
-            <span v-if="presentTerms.length === 0" class="equation-zero">0</span>
+            <span v-if="terms.length === 0" class="equation-zero">0</span>
             <TermField
-                v-for="(term, visibleIndex) in presentTerms"
-                :key="term.key"
-                :term-id="term.key"
-                :label="term.label"
+                v-for="(item, visibleIndex) in terms"
+                :key="item.term.key"
+                :term-id="item.term.key"
+                :label="item.term.label"
                 :equation-label="equationLabel"
-                :value="draft[termIndex(term)][axisIndex]"
-                :negative="negative[termIndex(term)][axisIndex]"
+                :value="item.value"
+                :negative="item.negative"
                 :first="visibleIndex === 0"
-                :invalid="invalid(draft[termIndex(term)][axisIndex])"
-                @input="emit('input', termIndex(term), axisIndex, $event)"
-                @focus="emit('focus', termIndex(term), axisIndex)"
-                @blur="emit('blur', termIndex(term), axisIndex)"
-                @toggle-sign="emit('toggleSign', termIndex(term), axisIndex)"
-                @remove="emit('remove', termIndex(term), axisIndex)"
+                :invalid="invalid(item.value)"
+                @input="emit('input', axis, item.term.key, $event)"
+                @focus="emit('focus', axis, item.term.key)"
+                @blur="emit('blur', axis, item.term.key)"
+                @toggle-sign="emit('toggleSign', axis, item.term.key)"
+                @remove="emit('remove', axis, item.term)"
             />
             <TermPicker
                 :equation-label="equationLabel"
-                :terms="missingTerms"
+                :dimensions="dimensions"
                 @add="add"
             />
         </div>

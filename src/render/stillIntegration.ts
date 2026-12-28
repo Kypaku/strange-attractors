@@ -5,7 +5,7 @@ import {
     isStateValid,
     rk4,
 } from '../attractors/integration';
-import type { Vector3Tuple } from '../attractors/integration';
+import { projectState } from '../simulation/helpers/axes';
 import type { StillRenderSource } from './stillTypes';
 
 export const STILL_TRANSIT_STEPS = 2000;
@@ -19,8 +19,8 @@ export interface StillChunk {
 }
 
 export class StillIntegrator {
-    private readonly states: Vector3Tuple[];
-    private readonly starts: Vector3Tuple[];
+    private readonly states: number[][];
+    private readonly starts: number[][];
     private readonly buffer = new Float32Array(STILL_CHUNK_POINTS * 3);
     private readonly colors = new Float32Array(STILL_CHUNK_POINTS * 3);
     private particle = 0;
@@ -37,16 +37,27 @@ export class StillIntegrator {
     ) {
         this.starts = Array.from({ length: particleCount }, (_, index) => {
             if (source.starts[index]) {
-                return [...source.starts[index]] as Vector3Tuple;
+                return Array.from(
+                    { length: source.dimensions },
+                    (_, coordinate) => source.starts[index][coordinate] ?? 0,
+                );
             }
             const base = source.starts[0];
-            return [
-                base[0] + 0.8 * index * 0.004,
-                base[1] + index * 0.004,
-                base[2] + 0.6 * index * 0.004,
-            ];
+            return Array.from(
+                { length: source.dimensions },
+                (_, coordinate) => (base[coordinate] ?? 0)
+                    + (
+                        coordinate === 0
+                            ? 0.8
+                            : coordinate === 1
+                                ? 1
+                                : coordinate === 2
+                                    ? 0.6
+                                    : 0.5 + (coordinate % 3) * 0.1
+                    ) * index * 0.004,
+            );
         });
-        this.states = this.starts.map((start) => [...start] as Vector3Tuple);
+        this.states = this.starts.map((start) => [...start]);
         this.heads = new Float32Array(particleCount * 3);
         this.total = particleCount * pointCount;
     }
@@ -80,9 +91,13 @@ export class StillIntegrator {
                 const offset = length * 3;
                 const head = this.particle * 3;
                 const [red, green, blue] = colorAt(this.particle);
-                this.buffer[offset] = state[0] - source.origin[0];
-                this.buffer[offset + 1] = state[1] - source.origin[1];
-                this.buffer[offset + 2] = state[2] - source.origin[2];
+                projectState(
+                    state,
+                    source.axes,
+                    source.origin,
+                    this.buffer,
+                    offset,
+                );
                 this.colors[offset] = red;
                 this.colors[offset + 1] = green;
                 this.colors[offset + 2] = blue;

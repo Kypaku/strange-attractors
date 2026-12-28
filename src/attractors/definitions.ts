@@ -15,11 +15,9 @@ export const ATTRACTOR_KEYS = [
 export type AttractorKey = (typeof ATTRACTOR_KEYS)[number];
 export type AttractorParameters = Record<string, number>;
 export type Derivative = (
-    x: number,
-    y: number,
-    z: number,
+    state: readonly number[],
     parameters: AttractorParameters,
-    output: [number, number, number],
+    output: number[],
 ) => void;
 
 export interface ParameterSpec {
@@ -37,7 +35,8 @@ export interface AttractorDefinition {
     equation: string;
     spec: ParameterSpec[];
     derivative: Derivative;
-    start: readonly [number, number, number];
+    dimensions: number;
+    start: readonly number[];
     parameters: AttractorParameters;
 }
 
@@ -62,11 +61,13 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
             { key: 'rho', label: 'ρ', min: 0, max: 60, step: 0.5, defaultValue: 28 },
             { key: 'beta', label: 'β (8/3)', min: 0, max: 8, step: 0.001, defaultValue: 8 / 3 },
         ],
-        derivative(x, y, z, parameters, output) {
+        derivative(state, parameters, output) {
+            const [x, y, z] = state;
             output[0] = parameters.sigma * (y - x);
             output[1] = x * (parameters.rho - z) - y;
             output[2] = x * y - parameters.beta * z;
         },
+        dimensions: 3,
         start: [0.1, 0, 0],
     }),
     rossler: defineAttractor({
@@ -78,11 +79,13 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
             { key: 'b', label: 'b', min: 0, max: 0.6, step: 0.005, defaultValue: 0.2 },
             { key: 'c', label: 'c', min: 0, max: 20, step: 0.1, defaultValue: 5.7 },
         ],
-        derivative(x, y, z, parameters, output) {
+        derivative(state, parameters, output) {
+            const [x, y, z] = state;
             output[0] = -y - z;
             output[1] = x + parameters.a * y;
             output[2] = parameters.b + z * (x - parameters.c);
         },
+        dimensions: 3,
         start: [1, 1, 1],
     }),
     aizawa: defineAttractor({
@@ -97,7 +100,8 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
             { key: 'e', label: 'e', min: 0, max: 1, step: 0.01, defaultValue: 0.25 },
             { key: 'f', label: 'f', min: 0, max: 1, step: 0.01, defaultValue: 0.1 },
         ],
-        derivative(x, y, z, parameters, output) {
+        derivative(state, parameters, output) {
+            const [x, y, z] = state;
             output[0] = (z - parameters.b) * x - parameters.d * y;
             output[1] = parameters.d * x + (z - parameters.b) * y;
             output[2] =
@@ -107,6 +111,7 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
                 (x * x + y * y) * (1 + parameters.e * z) +
                 parameters.f * z * x * x * x;
         },
+        dimensions: 3,
         start: [0.1, 0, 0],
     }),
     thomas: defineAttractor({
@@ -116,11 +121,13 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         spec: [
             { key: 'b', label: 'b', min: 0.02, max: 0.35, step: 0.001, defaultValue: 0.208186 },
         ],
-        derivative(x, y, z, parameters, output) {
+        derivative(state, parameters, output) {
+            const [x, y, z] = state;
             output[0] = Math.sin(y) - parameters.b * x;
             output[1] = Math.sin(z) - parameters.b * y;
             output[2] = Math.sin(x) - parameters.b * z;
         },
+        dimensions: 3,
         // Несимметричная точка не позволяет остаться на оси x = y = z в неподвижной точке.
         start: [1.1, 1.1, -0.01],
     }),
@@ -131,11 +138,13 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         spec: [
             { key: 'a', label: 'a', min: 0.1, max: 3, step: 0.01, defaultValue: 1.89 },
         ],
-        derivative(x, y, z, parameters, output) {
+        derivative(state, parameters, output) {
+            const [x, y, z] = state;
             output[0] = -parameters.a * x - 4 * y - 4 * z - y * y;
             output[1] = -parameters.a * y - 4 * z - 4 * x - z * z;
             output[2] = -parameters.a * z - 4 * x - 4 * y - x * x;
         },
+        dimensions: 3,
         start: [-1, 0, 0],
     }),
     custom: {
@@ -144,6 +153,7 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         equation: '',
         spec: [],
         derivative: polynomialDerivative,
+        dimensions: 3,
         start: [0.1, 0, 0],
         parameters: { ...DEFAULT_CUSTOM_PARAMETERS },
     },

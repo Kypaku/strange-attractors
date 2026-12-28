@@ -6,12 +6,10 @@ import {
     isStateValid,
     rk4,
 } from '../attractors/integration';
-import type { Vector3Tuple } from '../attractors/integration';
 import { paletteColor } from '../palettes/catalog';
 import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
-import type { TrajectoryMode } from '../parameters/schema';
+import type { RenderAxes, TrajectoryMode } from '../parameters/schema';
 import {
-    createTrajectoryObjects,
     setTrajectoryVisibility,
 } from './trajectory';
 import type {
@@ -20,10 +18,20 @@ import type {
     ParticleBufferOptions,
 } from '../render/particleBufferTypes';
 import { ParticleBounds } from '../render/particleBounds';
+import {
+    cloneAxes,
+    createParticleStart,
+    projectState,
+    remapParticleAxes,
+} from './helpers/axes';
+import {
+    buildParticleBuffers,
+    createHeadBuffers,
+    createParticle,
+} from './helpers/particleStorage';
 
 const INITIAL_PARTICLE_CAPACITY = 20;
 const INITIAL_TAIL_CAPACITY = 4000;
-const SEPARATION = 0.004;
 export class ParticleBuffers {
     private readonly scene: THREE.Scene;
     private readonly lineMaterial: THREE.LineBasicMaterial;
@@ -43,8 +51,10 @@ export class ParticleBuffers {
     private singleColor: string;
     private customPalette?: CustomPalette;
     private trajectory: TrajectoryMode;
+    private dimensions: number;
+    private axes: RenderAxes;
     private tailGradient: Float32Array;
-    private renderOrigin: Vector3Tuple = [0, 0, 0];
+    private renderOrigin: number[] = [0, 0, 0];
     private readonly bounds = new ParticleBounds();
 
     constructor(
@@ -63,6 +73,8 @@ export class ParticleBuffers {
         this.singleColor = options.singleColor;
         this.customPalette = options.customPalette;
         this.trajectory = options.trajectory;
+        this.dimensions = options.dimensions;
+        this.axes = cloneAxes(options.axes);
         this.particleCapacity = Math.max(
             INITIAL_PARTICLE_CAPACITY,
             this.count,
@@ -97,6 +109,19 @@ export class ParticleBuffers {
             );
         }
     }
+    setAxes(value: RenderAxes): void {
+        this.axes = cloneAxes(value);
+        remapParticleAxes(
+            this.particles,
+            this.count,
+            this.dimensions,
+            this.axes,
+            this.renderOrigin,
+            this.headPosition,
+            this.bounds,
+        );
+        this.headPositionAttribute.needsUpdate = true;
+    }
     setPalette(
         palette: PaletteSelection,
         singleColor: string,
@@ -122,13 +147,15 @@ export class ParticleBuffers {
         }
         for (let index = previous; index < value; index++) {
             const particle = this.particles[index];
-            const origin = this.particles[0].start;
-            particle.start[0] = origin[0] + 0.8 * index * SEPARATION;
-            particle.start[1] = origin[1] + index * SEPARATION;
-            particle.start[2] = origin[2] + 0.6 * index * SEPARATION;
+            createParticleStart(
+                particle.start,
+                this.particles[0].start,
+                index,
+                this.dimensions,
+            );
             this.seed(particle);
             this.copyHeadState(index, particle);
-            this.bounds.expand(particle.start, this.renderOrigin);
+            this.bounds.expand(particle.start, this.renderOrigin, this.axes);
         }
         this.updateColors();
         this.headPositionAttribute.needsUpdate = true;
@@ -151,8 +178,8 @@ export class ParticleBuffers {
                 );
                 particle.graphPosition.copyWithin(
                     0,
-                    (particle.count - value) * 3,
-                    particle.count * 3,
+                    (particle.count - value) * this.dimensions,
+                    particle.count * this.dimensions,
                 );
                 particle.time.copyWithin(
                     0,
@@ -169,6 +196,26 @@ export class ParticleBuffers {
     applyCapacity(count: number, tail: number): boolean {
         return this.growBuffers(count, tail);
     }
+    setDimensions(value: number, axes: RenderAxes): boolean {
+        if (value === this.dimensions) {
+            this.axes = cloneAxes(axes);
+            return true;
+        }
+        const previous = this.dimensions;
+        this.dimensions = value;
+        this.axes = cloneAxes(axes);
+        const next = buildParticleBuffers(
+            this.particleCapacity,
+            (index) => this.createParticle(index, this.tailCapacity),
+            (particles) => this.createHeadBuffers(particles),
+        );
+        if (!next) {
+            this.dimensions = previous;
+            return false;
+        }
+        this.adoptBuffers(next.particles, next.head);
+        return true;
+    }
     configure(options: ParticleBufferOptions): void {
         this.count = options.count;
         this.tail = options.tail;
@@ -176,17 +223,22 @@ export class ParticleBuffers {
         this.singleColor = options.singleColor;
         this.customPalette = options.customPalette;
         this.trajectory = options.trajectory;
+        this.dimensions = options.dimensions;
+        this.axes = cloneAxes(options.axes);
         this.updateTailGradient();
         this.updateColors();
     }
     // Полная перестройка: частицы стартуют рядом с общей точкой.
-    rebuild(state: Vector3Tuple): void {
+    rebuild(state: readonly number[]): void {
         this.bounds.reset();
         for (let index = 0; index < this.particles.length; index++) {
             const particle = this.particles[index];
-            particle.start[0] = state[0] + 0.8 * index * SEPARATION;
-            particle.start[1] = state[1] + index * SEPARATION;
-            particle.start[2] = state[2] + 0.6 * index * SEPARATION;
+            createParticleStart(
+                particle.start,
+                state,
+                index,
+                this.dimensions,
+            );
             this.seed(particle);
             setTrajectoryVisibility(
                 particle,
@@ -195,16 +247,14 @@ export class ParticleBuffers {
             );
             this.copyHeadState(index, particle);
             if (index < this.count) {
-                this.bounds.expand(particle.start, this.renderOrigin);
+                this.bounds.expand(particle.start, this.renderOrigin, this.axes);
             }
         }
         this.headPositionAttribute.needsUpdate = true;
         this.headGeometry.setDrawRange(0, this.count);
     }
-    setRenderOrigin(origin: Vector3Tuple): void {
-        this.renderOrigin[0] = origin[0];
-        this.renderOrigin[1] = origin[1];
-        this.renderOrigin[2] = origin[2];
+    setRenderOrigin(origin: readonly number[]): void {
+        this.renderOrigin = Array.from(origin);
     }
     advance(
         steps: number,
@@ -222,7 +272,11 @@ export class ParticleBuffers {
             const excess = count + storedSteps - this.tail;
             if (excess > 0) {
                 particle.position.copyWithin(0, excess * 3, count * 3);
-                particle.graphPosition.copyWithin(0, excess * 3, count * 3);
+                particle.graphPosition.copyWithin(
+                    0,
+                    excess * this.dimensions,
+                    count * this.dimensions,
+                );
                 particle.time.copyWithin(0, excess, count);
                 count -= excess;
             }
@@ -242,17 +296,23 @@ export class ParticleBuffers {
                     continue;
                 }
                 const offset = count * 3;
-                particle.position[offset] =
-                    particle.state[0] - this.renderOrigin[0];
-                particle.position[offset + 1] =
-                    particle.state[1] - this.renderOrigin[1];
-                particle.position[offset + 2] =
-                    particle.state[2] - this.renderOrigin[2];
-                particle.graphPosition[offset] = particle.state[0];
-                particle.graphPosition[offset + 1] = particle.state[1];
-                particle.graphPosition[offset + 2] = particle.state[2];
+                projectState(
+                    particle.state,
+                    this.axes,
+                    this.renderOrigin,
+                    particle.position,
+                    offset,
+                );
+                particle.graphPosition.set(
+                    particle.state,
+                    count * this.dimensions,
+                );
                 particle.time[count] = startTime + (substep + 1) * dt;
-                this.bounds.expand(particle.state, this.renderOrigin);
+                this.bounds.expand(
+                    particle.state,
+                    this.renderOrigin,
+                    this.axes,
+                );
                 count++;
             }
             particle.count = count;
@@ -271,25 +331,30 @@ export class ParticleBuffers {
         this.headGeometry.dispose();
     }
 
-    getActiveCount(): number { return this.count; } getTailCount(index: number): number { return this.particles[index].count; }
-
-    getPosition(index: number): Float64Array {
-        return this.particles[index].graphPosition;
+    getActiveCount(): number { return this.count; }
+    getTailCount(index: number): number { return this.particles[index].count; }
+    getPosition(index: number): Float64Array { return this.particles[index].graphPosition; }
+    getTime(index: number): Float64Array { return this.particles[index].time; }
+    getBounds(): THREE.Box3 { return this.bounds.box; }
+    getDimensions(): number { return this.dimensions; }
+    getGraphColor(index: number): string { return this.particles[index].graphColor; }
+    getGraphRgb(index: number): Uint8ClampedArray { return this.particles[index].graphRgb; }
+    private seed(particle: Particle): void {
+        copyState(particle.state, particle.start);
+        particle.count = 0;
+        particle.geometry.setDrawRange(0, 0);
     }
-
-    getTime(index: number): Float64Array { return this.particles[index].time; } getBounds(): THREE.Box3 { return this.bounds.box; }
-
-    getGraphColor(index: number): string { return this.particles[index].graphColor; } getGraphRgb(index: number): Uint8ClampedArray { return this.particles[index].graphRgb; }
-    private seed(particle: Particle): void { copyState(particle.state, particle.start); particle.count = 0; particle.geometry.setDrawRange(0, 0); }
-    private copyHeadState(index: number, particle: Particle): void { this.writeHeadState(index, particle); }
-
+    private copyHeadState(index: number, particle: Particle): void {
+        this.writeHeadState(index, particle);
+    }
     private writeHeadState(index: number, particle: Particle): void {
-        this.headPosition[index * 3] =
-            particle.state[0] - this.renderOrigin[0];
-        this.headPosition[index * 3 + 1] =
-            particle.state[1] - this.renderOrigin[1];
-        this.headPosition[index * 3 + 2] =
-            particle.state[2] - this.renderOrigin[2];
+        projectState(
+            particle.state,
+            this.axes,
+            this.renderOrigin,
+            this.headPosition,
+            index * 3,
+        );
     }
 
     private createParticle(
@@ -297,87 +362,27 @@ export class ParticleBuffers {
         capacity: number,
         source?: Particle,
     ): Particle {
-        const position = new Float32Array(capacity * 3);
-        const graphPosition = new Float64Array(capacity * 3);
-        const colorValues = new Float32Array(capacity * 3);
-        const geometry = new THREE.BufferGeometry();
-        const time = new Float64Array(capacity);
-        const positionAttribute = new THREE.BufferAttribute(position, 3);
-        positionAttribute.setUsage(THREE.DynamicDrawUsage);
-        geometry.setAttribute('position', positionAttribute);
-        geometry.setAttribute('color', new THREE.BufferAttribute(colorValues, 3));
-        geometry.setDrawRange(0, 0);
-        const trajectoryObjects = createTrajectoryObjects(
-            geometry,
-            this.lineMaterial,
-            this.pointMaterial,
-            this.trajectory,
-        );
-        const palette = paletteColor(
-            this.palette,
+        return createParticle({
+            capacity,
+            dimensions: this.dimensions,
             index,
-            this.count,
-            this.singleColor,
-            this.customPalette,
-        );
-        const color = new THREE.Color().setRGB(
-            palette.r,
-            palette.g,
-            palette.b,
-            THREE.SRGBColorSpace,
-        );
-        const particle: Particle = {
-            geometry,
-            position,
-            graphPosition,
-            time,
-            positionAttribute,
-            color,
-            graphColor: '', graphRgb: new Uint8ClampedArray(3),
-            ...trajectoryObjects,
-            start: source ? [...source.start] : [0, 0, 0],
-            state: source ? [...source.state] : [0, 0, 0],
-            count: source?.count ?? 0,
-        };
-        if (source) {
-            position.set(source.position.subarray(0, particle.count * 3));
-            graphPosition.set(source.graphPosition.subarray(0, particle.count * 3));
-            time.set(source.time.subarray(0, particle.count));
-            geometry.setDrawRange(0, particle.count);
-        }
-        setTrajectoryVisibility(
-            particle,
-            this.trajectory,
-            index < this.count,
-        );
-        return particle;
+            count: this.count,
+            palette: this.palette,
+            singleColor: this.singleColor,
+            customPalette: this.customPalette,
+            trajectory: this.trajectory,
+            lineMaterial: this.lineMaterial,
+            pointMaterial: this.pointMaterial,
+            source,
+        });
     }
 
     private createHeadBuffers(particles: readonly Particle[]): HeadBuffers {
-        const position = new Float32Array(particles.length * 3);
-        const color = new Float32Array(particles.length * 3);
-        for (let index = 0; index < particles.length; index++) {
-            const particle = particles[index];
-            position[index * 3] = particle.state[0];
-            position[index * 3 + 1] = particle.state[1];
-            position[index * 3 + 2] = particle.state[2];
-            color[index * 3] = particle.color.r;
-            color[index * 3 + 1] = particle.color.g;
-            color[index * 3 + 2] = particle.color.b;
-        }
-        const geometry = new THREE.BufferGeometry();
-        const attribute = new THREE.BufferAttribute(position, 3);
-        attribute.setUsage(THREE.DynamicDrawUsage);
-        geometry.setAttribute('position', attribute);
-        const colorAttribute = new THREE.BufferAttribute(color, 3);
-        geometry.setAttribute('color', colorAttribute);
-        return {
-            position,
-            attribute,
-            geometry,
-            color,
-            colorAttribute,
-        };
+        return createHeadBuffers(
+            particles,
+            this.axes,
+            this.renderOrigin,
+        );
     }
 
     private createInitialBuffers(): void {
@@ -388,7 +393,6 @@ export class ParticleBuffers {
             this.scene.add(particle.points);
         }
     }
-
     private clearParticles(): void {
         for (const particle of this.particles) {
             this.scene.remove(particle.line);
@@ -407,41 +411,19 @@ export class ParticleBuffers {
         ) {
             return true;
         }
-
-        const nextParticles: Particle[] = [];
-        let nextHead: HeadBuffers | null = null;
-        try {
-            for (let index = 0; index < nextParticleCapacity; index++) {
-                nextParticles.push(
-                    this.createParticle(
-                        index,
-                        nextTailCapacity,
-                        this.particles[index],
-                    ),
-                );
-            }
-            nextHead = this.createHeadBuffers(nextParticles);
-        } catch {
-            for (const particle of nextParticles) {
-                particle.geometry.dispose();
-            }
-            nextHead?.geometry.dispose();
+        const next = buildParticleBuffers(
+            nextParticleCapacity,
+            (index) => this.createParticle(
+                index,
+                nextTailCapacity,
+                this.particles[index],
+            ),
+            (particles) => this.createHeadBuffers(particles),
+        );
+        if (!next) {
             return false;
         }
-
-        this.clearParticles();
-        for (const particle of nextParticles) {
-            this.particles.push(particle);
-            this.scene.add(particle.line);
-            this.scene.add(particle.points);
-        }
-        this.headGeometry.dispose();
-        this.headPosition = nextHead.position;
-        this.headPositionAttribute = nextHead.attribute;
-        this.headGeometry = nextHead.geometry;
-        this.headColor = nextHead.color;
-        this.headColorAttribute = nextHead.colorAttribute;
-        this.headPoints.geometry = nextHead.geometry;
+        this.adoptBuffers(next.particles, next.head);
         this.particleCapacity = nextParticleCapacity;
         this.tailCapacity = nextTailCapacity;
         return true;
@@ -469,7 +451,8 @@ export class ParticleBuffers {
                 Math.round(palette.g * 255)
             } ${Math.round(palette.b * 255)})`;
             particle.graphRgb[0] = Math.round(palette.r * 255);
-            particle.graphRgb[1] = Math.round(palette.g * 255); particle.graphRgb[2] = Math.round(palette.b * 255);
+            particle.graphRgb[1] = Math.round(palette.g * 255);
+            particle.graphRgb[2] = Math.round(palette.b * 255);
             const values = particle.geometry.getAttribute('color');
             const array = values.array as Float32Array;
             for (let point = 0; point < this.tail; point++) {
@@ -494,5 +477,24 @@ export class ParticleBuffers {
         for (let point = 0; point < this.tail; point++) {
             this.tailGradient[point] = Math.pow(point / denominator, 1.7);
         }
+    }
+
+    private adoptBuffers(
+        particles: readonly Particle[],
+        head: HeadBuffers,
+    ): void {
+        this.clearParticles();
+        for (const particle of particles) {
+            this.particles.push(particle);
+            this.scene.add(particle.line);
+            this.scene.add(particle.points);
+        }
+        this.headGeometry.dispose();
+        this.headPosition = head.position;
+        this.headPositionAttribute = head.attribute;
+        this.headGeometry = head.geometry;
+        this.headColor = head.color;
+        this.headColorAttribute = head.colorAttribute;
+        this.headPoints.geometry = head.geometry;
     }
 }

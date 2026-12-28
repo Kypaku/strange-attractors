@@ -1,15 +1,13 @@
 import { t } from '../i18n/index';
 import type {
-    GraphAxis,
     TrajectoryMode,
     VisibleGraphs,
 } from '../parameters/schema';
 import type { ParticleBuffers } from '../simulation/particles';
 import { drawPlotGrid } from '../render/plotGrid';
 import { niceStep } from './scale';
+import { coordinateLabel } from '../simulation/helpers/axes';
 
-const AXES: readonly GraphAxis[] = ['x', 'y', 'z'];
-const AXIS_INDEX: Record<GraphAxis, number> = { x: 0, y: 1, z: 2 };
 const MINIMUM_SIZE = 1; const PLOT_LEFT = 68; const PLOT_RIGHT = 22;
 const COMPACT_PLOT_LEFT = 36; const COMPACT_PLOT_RIGHT = 8; const FPS_LABEL_CLEARANCE = 64;
 const TITLE_HEIGHT = 23; const TIME_AXIS_HEIGHT = 31;
@@ -37,13 +35,9 @@ export class TimeGraphRenderer {
     private readonly pointCanvas = document.createElement('canvas');
     private readonly pointContext: CanvasRenderingContext2D;
     private pointImage: ImageData | null = null;
-    private graphs: VisibleGraphs = { x: true, y: true, z: true };
+    private graphs: VisibleGraphs = [0, 1, 2];
     private trajectory: TrajectoryMode = 'lines';
-    private readonly scales: Record<GraphAxis, VerticalScale> = {
-        x: createScale(),
-        y: createScale(),
-        z: createScale(),
-    };
+    private scales: VerticalScale[] = [];
     private active = false;
     private width = 1;
     private height = 1;
@@ -73,7 +67,7 @@ export class TimeGraphRenderer {
     }
 
     setOptions(graphs: VisibleGraphs, trajectory: TrajectoryMode): void {
-        this.graphs = graphs;
+        this.graphs = [...graphs];
         this.trajectory = trajectory;
     }
 
@@ -89,9 +83,10 @@ export class TimeGraphRenderer {
     }
 
     reset(): void {
-        for (const axis of AXES) {
-            this.scales[axis] = createScale();
-        }
+        this.scales = Array.from(
+            { length: this.particles.getDimensions() },
+            createScale,
+        );
     }
 
     resize(left: number, width: number, height: number): void {
@@ -126,11 +121,10 @@ export class TimeGraphRenderer {
         context.fillRect(0, 0, this.width, this.height);
 
         let graphCount = 0;
-        for (const axis of AXES) {
-            if (this.graphs[axis]) {
-                graphCount++;
-                this.updateScale(axis);
-            }
+        this.ensureScales();
+        for (const axis of this.graphs) {
+            graphCount++;
+            this.updateScale(axis);
         }
         if (graphCount === 0) {
             return;
@@ -145,10 +139,7 @@ export class TimeGraphRenderer {
         }
         const [timeMinimum, timeMaximum, timeStep] = this.timeRange();
         let graphIndex = 0;
-        for (const axis of AXES) {
-            if (!this.graphs[axis]) {
-                continue;
-            }
+        for (const axis of this.graphs) {
             this.drawGraph(
                 axis,
                 graphIndex * graphHeight,
@@ -171,18 +162,28 @@ export class TimeGraphRenderer {
         this.canvas.remove();
     }
 
-    private get compact(): boolean { return this.width < 240; }
-    private get plotLeft(): number { return this.compact ? COMPACT_PLOT_LEFT : PLOT_LEFT; }
-    private get plotRight(): number { return this.compact ? COMPACT_PLOT_RIGHT : PLOT_RIGHT; }
-    private updateScale(axis: GraphAxis): void {
+    private get compact(): boolean {
+        return this.width < 240;
+    }
+
+    private get plotLeft(): number {
+        return this.compact ? COMPACT_PLOT_LEFT : PLOT_LEFT;
+    }
+
+    private get plotRight(): number {
+        return this.compact ? COMPACT_PLOT_RIGHT : PLOT_RIGHT;
+    }
+
+    private updateScale(axis: number): void {
         let minimum = Number.POSITIVE_INFINITY;
         let maximum = Number.NEGATIVE_INFINITY;
-        const coordinate = AXIS_INDEX[axis];
+        const coordinate = axis;
+        const dimensions = this.particles.getDimensions();
         for (let index = 0; index < this.particles.getActiveCount(); index++) {
             const position = this.particles.getPosition(index);
             const count = this.particles.getTailCount(index);
             for (let point = 0; point < count; point++) {
-                const value = position[point * 3 + coordinate];
+                const value = position[point * dimensions + coordinate];
                 if (value < minimum) minimum = value;
                 if (value > maximum) maximum = value;
             }
@@ -243,7 +244,7 @@ export class TimeGraphRenderer {
     }
 
     private drawGraph(
-        axis: GraphAxis,
+        axis: number,
         top: number,
         graphHeight: number,
         showTimeAxis: boolean,
@@ -280,7 +281,7 @@ export class TimeGraphRenderer {
     }
 
     private drawGrid(
-        axis: GraphAxis,
+        axis: number,
         plotTop: number,
         plotBottom: number,
         plotWidth: number,
@@ -291,6 +292,7 @@ export class TimeGraphRenderer {
     ): void {
         const context = this.context;
         const scale = this.scales[axis];
+        const label = coordinateLabel(axis);
         const plotHeight = plotBottom - plotTop;
         drawPlotGrid(context, {
             left: this.plotLeft,
@@ -302,7 +304,7 @@ export class TimeGraphRenderer {
                 maximum: scale.maximum,
                 step: scale.step,
                 origin: 0,
-                label: t(`${axis}(t)`),
+                label: t(`${label}(t)`),
             },
             horizontal: showTimeAxis ? {
                 minimum: timeMinimum,
@@ -312,14 +314,14 @@ export class TimeGraphRenderer {
                 label: t('t'),
             } : undefined,
             compact: this.compact,
-            verticalTitle: t(`${axis}(t)`),
+            verticalTitle: t(`${label}(t)`),
             horizontalTitle: showTimeAxis ? t('t') : undefined,
             rightLabelClearance: FPS_LABEL_CLEARANCE,
         });
     }
 
     private drawTrajectories(
-        axis: GraphAxis,
+        axis: number,
         plotTop: number,
         plotBottom: number,
         plotWidth: number,
@@ -337,7 +339,9 @@ export class TimeGraphRenderer {
             );
             return;
         }
-        const context = this.context; const coordinate = AXIS_INDEX[axis];
+        const context = this.context;
+        const coordinate = axis;
+        const dimensions = this.particles.getDimensions();
         const scale = this.scales[axis];
         const plotHeight = plotBottom - plotTop;
         for (let index = 0; index < this.particles.getActiveCount(); index++) {
@@ -353,7 +357,7 @@ export class TimeGraphRenderer {
                         / (timeMaximum - timeMinimum)
                         * plotWidth;
                 const y = plotBottom
-                    - (position[point * 3 + coordinate] - scale.minimum)
+                    - (position[point * dimensions + coordinate] - scale.minimum)
                         / (scale.maximum - scale.minimum)
                         * plotHeight;
                 if (point === 0) {
@@ -371,7 +375,7 @@ export class TimeGraphRenderer {
     }
 
     private drawPoints(
-        axis: GraphAxis,
+        axis: number,
         plotTop: number,
         plotBottom: number,
         plotWidth: number,
@@ -382,7 +386,9 @@ export class TimeGraphRenderer {
         if (!image) {
             return;
         }
-        const data = image.data; const coordinate = AXIS_INDEX[axis];
+        const data = image.data;
+        const coordinate = axis;
+        const dimensions = this.particles.getDimensions();
         const scale = this.scales[axis];
         const plotHeight = plotBottom - plotTop;
         const pixelRatio = this.pixelRatio; const dotSize = Math.max(1, Math.round(pixelRatio));
@@ -401,7 +407,7 @@ export class TimeGraphRenderer {
                         / (timeMaximum - timeMinimum)
                         * plotWidth) * pixelRatio);
                 const y = Math.round((plotBottom
-                    - (position[point * 3 + coordinate] - scale.minimum)
+                    - (position[point * dimensions + coordinate] - scale.minimum)
                         / (scale.maximum - scale.minimum)
                         * plotHeight) * pixelRatio);
                 for (
@@ -425,6 +431,16 @@ export class TimeGraphRenderer {
                     }
                 }
             }
+        }
+    }
+
+    private ensureScales(): void {
+        const dimensions = this.particles.getDimensions();
+        while (this.scales.length < dimensions) {
+            this.scales.push(createScale());
+        }
+        if (this.scales.length > dimensions) {
+            this.scales.length = dimensions;
         }
     }
 }

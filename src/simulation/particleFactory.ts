@@ -21,6 +21,8 @@ export function createParticleBuffers(
             singleColor: state.singleColor,
             customPalette: state.customPalette,
             trajectory: state.trajectory,
+            dimensions: state.dimensions,
+            axes: state.axes,
         },
     );
 }
