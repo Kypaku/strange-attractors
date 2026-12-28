@@ -65,9 +65,8 @@ const props = defineProps<{
     customDimensions: number;
     renderAxes: RenderAxes;
     diagnostic: SimulationDiagnostic;
-    getRenderSource: () => StillRenderSource | null;
+    getRenderSource: () => StillRenderSource | null; getLink: () => string;
 }>();
-
 const emit = defineEmits<{
     'update:attractor': [value: AttractorKey];
     'update:parameter': [key: string, value: number];
@@ -103,7 +102,6 @@ const emit = defineEmits<{
     'update:customEquation': [parameters: Record<string, number>, start: PolynomialStart];
     suspendRender: [value: boolean];
 }>();
-
 const definition = computed(() => ATTRACTORS[props.attractor]);
 const dimensions = computed(() =>
     props.attractor === 'custom' ? props.customDimensions : 3,

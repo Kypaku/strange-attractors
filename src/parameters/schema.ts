@@ -3,6 +3,7 @@ import type { AttractorKey, AttractorParameters } from '../attractors/definition
 import {
     DEFAULT_CUSTOM_START,
     customDimensions,
+    isPolynomialCoefficientKey,
 } from '../attractors/equation/polynomial';
 import type { PolynomialStart } from '../attractors/equation/polynomial';
 import { normalizeCustomPalette } from '../palettes/custom';
@@ -237,7 +238,10 @@ function normalizeAttractorParameters(
     }
     const custom: AttractorParameters = { __dimensions: dimensions };
     for (const [coefficient, number] of Object.entries(stored)) {
-        if (coefficient !== '__dimensions' && isFiniteNumber(number)) {
+        if (coefficient !== '__dimensions'
+            && isFiniteNumber(number)
+            && isPolynomialCoefficientKey(coefficient, dimensions)
+        ) {
             custom[coefficient] = number;
         }
     }

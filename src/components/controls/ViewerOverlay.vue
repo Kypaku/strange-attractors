@@ -5,6 +5,7 @@ import { t } from '../../i18n';
 defineProps<{
     view: ViewerView;
     fps: string;
+    linkNotice: string;
 }>();
 </script>
 
@@ -13,4 +14,7 @@ defineProps<{
         {{ t('LMB — rotate · scroll — zoom · RMB — pan · “Reset” fits the attractor in view') }}
     </div>
     <div id="fps">{{ fps }}</div>
+    <p v-if="linkNotice" class="link-notice" role="status">
+        {{ t(linkNotice) }}
+    </p>
 </template>

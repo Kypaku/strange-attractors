@@ -85,6 +85,11 @@ const ru: Record<string, string> = {
     'Save to file': 'Сохранить в файл',
     'Load from file': 'Загрузить из файла',
     'Restore defaults': 'Восстановить значения',
+    'Copy link': 'Скопировать ссылку',
+    'Link copied.': 'Ссылка скопирована.',
+    'Link to copy': 'Ссылка для копирования',
+    'The link version is not supported.': 'Версия ссылки не поддерживается.',
+    'The link could not be loaded.': 'Не удалось загрузить ссылку.',
     'The parameter file is invalid and was not loaded.':
         'Файл параметров недействителен и не был загружен.',
     'Frame rate limit (FPS)': 'Ограничение частоты кадров (FPS)',

@@ -55,6 +55,7 @@ export function useSimulationLifecycle(
         particleCount: Ref<number>;
         tail: Ref<number>;
         persist: () => void;
+        persistFallback?: boolean;
     },
 ): void {
     let simulation: AttractorSimulation | null = null;
@@ -70,7 +71,9 @@ export function useSimulationLifecycle(
         ) {
             capacity.particleCount.value = count;
             capacity.tail.value = tail;
-            capacity.persist();
+            if (capacity.persistFallback !== false) {
+                capacity.persist();
+            }
         }
     });
     onBeforeUnmount(() => simulation?.dispose());

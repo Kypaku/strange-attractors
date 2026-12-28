@@ -103,6 +103,20 @@ function parseTermKey(term: string): number[] | null {
     return factors.length <= 3 ? factors : null;
 }
 
+export function isPolynomialCoefficientKey(
+    value: string,
+    dimensions: number,
+): boolean {
+    const separator = value.indexOf('_');
+    if (separator < 0) return false;
+    const axis = axisIndex(value.slice(0, separator));
+    const factors = parseTermKey(value.slice(separator + 1));
+    return axis >= 0
+        && axis < dimensions
+        && factors !== null
+        && factors.every(factor => factor >= 0 && factor < dimensions);
+}
+
 export function polynomialTerms(parameters: AttractorParameters, axis: number): PolynomialTerm[] {
     const prefix = `${axisName(axis)}_`;
     const terms: PolynomialTerm[] = [];

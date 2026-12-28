@@ -41,8 +41,9 @@ interface ApplicationOptions {
     resolveImport: (
         selection: PaletteSelection,
         imported?: CustomPalette,
+        transient?: boolean,
     ) => PaletteUpdate;
-    commitImport: (value: PaletteUpdate) => void;
+    commitImport: (value: PaletteUpdate, persist?: boolean) => void;
     persist: () => void;
 }
 
@@ -52,15 +53,18 @@ export function useParameterApplication(
     return (
         value: ViewerParameters,
         onResult?: (success: boolean) => void,
+        persist = true,
     ): void => {
         const paletteUpdate = options.resolveImport(
             value.palette,
             value.customPalette,
+            !persist,
         );
-        const customPalette = findCustomPalette(
-            paletteUpdate.palettes,
-            paletteUpdate.selection,
-        );
+        const customPalette = paletteUpdate.transient
+            ?? findCustomPalette(
+                paletteUpdate.palettes,
+                paletteUpdate.selection,
+            );
         const applied = !options.simulation()
             || options.simulation()?.applyParameters({
                 attractor: value.attractor,
@@ -102,7 +106,7 @@ export function useParameterApplication(
         options.refs.tail.value = value.tail;
         options.refs.autoRotate.value = value.autoRotate;
         options.refs.coordinateGrid.value = value.coordinateGrid;
-        options.commitImport(paletteUpdate);
+        options.commitImport(paletteUpdate, persist);
         options.refs.singleColor.value = value.singleColor;
         options.refs.trajectory.value = value.trajectory;
         options.refs.view.value = value.view;
@@ -111,7 +115,7 @@ export function useParameterApplication(
         options.refs.customStart.value = [...value.customStart];
         options.refs.customDimensions.value = value.customDimensions;
         options.refs.renderAxes.value = [...value.renderAxes];
-        options.persist();
+        if (persist) options.persist();
         onResult?.(true);
     };
 }

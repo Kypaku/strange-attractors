@@ -21,6 +21,7 @@ defineProps<{
     trajectory: TrajectoryMode;
     view: ViewerView;
     getRenderSource: () => StillRenderSource | null;
+    getLink: () => string;
 }>();
 
 const emit = defineEmits<{
@@ -39,6 +40,7 @@ const emit = defineEmits<{
         :autostart="autostart"
         :language="language"
         :frame-rate-limit="frameRateLimit"
+        :get-link="getLink"
         @update:autostart="emit('update:autostart', $event)"
         @update:language="emit('update:language', $event)"
         @save-parameters="emit('saveParameters')"

@@ -306,9 +306,9 @@ export class AttractorSimulation {
         );
         this.timing.reset();
         this.rebuild(true);
-        this.setView(options.view);
         this.setGraphs(options.graphs);
         this.setProjections(options.projections);
+        this.setView(options.view);
         return true;
     }
 

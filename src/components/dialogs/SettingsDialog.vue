@@ -5,11 +5,13 @@ import type { LanguagePreference } from '../../i18n/index';
 import { readParametersFile } from '../../parameters/files';
 import type { ViewerParameters } from '../../parameters/schema';
 import SliderControl from '../controls/RangeSlider.vue';
+import LinkCopyControl from './LinkCopyControl.vue';
 
 defineProps<{
     autostart: boolean;
     language: LanguagePreference;
     frameRateLimit: number;
+    getLink: () => string;
 }>();
 
 const emit = defineEmits<{
@@ -204,6 +206,7 @@ const frameRate = (value: number): boolean =>
                 <button type="button" @click="restoreParameters">
                     {{ t('Restore defaults') }}
                 </button>
+                <LinkCopyControl :get-link="getLink" />
             </div>
             <input
                 ref="fileInput"

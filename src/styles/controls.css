@@ -348,3 +348,13 @@ button:hover {
     white-space: normal;
 }
 
+.link-notice {
+    margin: 8px 0 0;
+    padding: 7px 9px;
+    border: 1px solid #5a4430;
+    border-radius: 6px;
+    background: rgb(91 67 38 / 25%);
+    color: #ffd8a8;
+    font-size: 12px;
+    line-height: 1.4;
+}

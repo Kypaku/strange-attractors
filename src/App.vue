@@ -11,28 +11,20 @@ import { useInitialViewerState } from './composables/useInitialViewerState';
 import { createViewerSimulation, useSimulationLifecycle } from './composables/useSimulationLifecycle';
 import { downloadParameters } from './parameters/files';
 import { loadParameters, saveParameters } from './parameters/storage';
+import { initialAddressState, useAddressShare } from './composables/link/useAddressShare';
 import type { AttractorSimulation, SimulationDiagnostic } from './simulation/engine';
 const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
-const initialParameters = loadParameters();
+const initialAddress = initialAddressState(
+    window.location.hash,
+    loadParameters(),
+);
+const initialParameters = initialAddress.parameters;
 const sceneHost = ref<HTMLElement | null>(null);
 const {
-    attractor,
-    attractorParameters,
-    dt,
-    speed,
-    maximumSpeed,
-    particleCount,
-    tail,
-    autoRotate,
-    coordinateGrid,
-    singleColor,
-    customStart,
-    trajectory,
-    view,
-    graphs,
-    projections,
-    customDimensions,
-    renderAxes,
+    attractor, attractorParameters, dt, speed, maximumSpeed,
+    particleCount, tail, autoRotate, coordinateGrid, singleColor,
+    customStart, trajectory, view, graphs, projections,
+    customDimensions, renderAxes,
 } = useInitialViewerState(initialParameters);
 const parameters = computed(() => attractorParameters[attractor.value]);
 const diagnostic = ref<SimulationDiagnostic>(null);
@@ -41,16 +33,11 @@ const hasStarted = ref(settings.autostart);
 const fps = ref(''); let simulation: AttractorSimulation | null = null;
 const stepsPerSecond = ref(0);
 const {
-    customPalettes,
-    palette,
-    currentPalette,
-    updatePalette,
+    customPalettes, palette, currentPalette, updatePalette,
     preview: previewPalette,
     restore: restorePalette,
-    save: saveCustomPalette,
-    remove: deleteCustomPalette,
-    resolveImport,
-    commitImport,
+    save: saveCustomPalette, remove: deleteCustomPalette,
+    resolveImport, commitImport, materializeTransient,
 } = useViewerPalettes(
     initialParameters.palette,
     initialParameters.customPalette,
@@ -58,6 +45,7 @@ const {
         simulation?.setPalette(selection, singleColor.value, custom);
     },
     persistParameters,
+    !initialAddress.fromAddress,
 );
 const parameterRefs = {
     attractor,
@@ -88,16 +76,9 @@ const applyParameters = useParameterApplication({
     persist: persistParameters,
 });
 const {
-    snapshot: parameterSnapshot,
-    updateAttractor,
-    updateParameter,
-    updateDt,
-    updateSpeed,
-    updateMaximumSpeed,
-    updateParticleCount,
-    updateTail,
-    updateAutoRotate,
-    updateTrajectory,
+    snapshot: parameterSnapshot, updateAttractor, updateParameter,
+    updateDt, updateSpeed, updateMaximumSpeed, updateParticleCount,
+    updateTail, updateAutoRotate, updateTrajectory,
 } = useViewerParameters({
     refs: parameterRefs,
     simulation: () => simulation,
@@ -106,10 +87,7 @@ const {
 });
 const {
     updateCustomEquation, updateCoordinateGrid,
-    updateSingleColor, updateView,
-    updateGraphs,
-    updateProjections,
-    updateAxes,
+    updateSingleColor, updateView, updateGraphs, updateProjections, updateAxes,
     updateFrameRateLimit,
     restoreParameters,
     togglePause,
@@ -148,10 +126,21 @@ useSimulationLifecycle(
         },
     ),
     (created) => { simulation = created; },
-    { particleCount, tail, persist: persistParameters },
+    {
+        particleCount,
+        tail,
+        persist: persistParameters,
+        persistFallback: !initialAddress.fromAddress,
+    },
 );
 const getRenderSource = () => simulation?.getStillRenderSource() ?? null;
+const { notice: linkNotice, getLink } = useAddressShare(
+    parameterSnapshot,
+    applyParameters,
+    initialAddress.notice,
+);
 function persistParameters(): void {
+    materializeTransient();
     saveParameters(parameterSnapshot());
 }
 </script>
@@ -186,6 +175,7 @@ function persistParameters(): void {
         :language="settings.language"
         :frame-rate-limit="settings.frameRateLimit"
         :get-render-source="getRenderSource"
+        :get-link="getLink"
         @update:attractor="updateAttractor" @update:parameter="updateParameter"
         @update:dt="updateDt" @update:particle-count="updateParticleCount"
         @update:speed="updateSpeed"
@@ -215,5 +205,5 @@ function persistParameters(): void {
         @reset="reset"
         @suspend-render="simulation?.setRenderSuspended($event)"
     />
-    <ViewerOverlay :view="view" :fps="fps" />
+    <ViewerOverlay :view="view" :fps="fps" :link-notice="linkNotice" />
 </template>

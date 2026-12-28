@@ -77,7 +77,9 @@ export class ParticleBuffers {
             INITIAL_PARTICLE_CAPACITY,
             this.count,
         );
-        this.tailCapacity = Math.max(INITIAL_TAIL_CAPACITY, this.tail);
+        this.tailCapacity = this.count <= INITIAL_PARTICLE_CAPACITY
+            ? Math.max(INITIAL_TAIL_CAPACITY, this.tail)
+            : this.tail;
         this.tailGradient = new Float32Array(this.tailCapacity);
         this.updateTailGradient();
         try {
@@ -192,7 +194,18 @@ export class ParticleBuffers {
         return true;
     }
     applyCapacity(count: number, tail: number): boolean {
-        return this.growBuffers(count, tail);
+        const particleCapacity = Math.max(INITIAL_PARTICLE_CAPACITY, count);
+        const tailCapacity = Math.max(1, tail);
+        const next = buildParticleBuffers(
+            particleCapacity,
+            (index) => this.createParticle(index, tailCapacity),
+            (particles) => this.createHeadBuffers(particles),
+        );
+        if (!next) return false;
+        this.adoptBuffers(next.particles, next.head);
+        this.particleCapacity = particleCapacity;
+        this.tailCapacity = tailCapacity;
+        return true;
     }
     setDimensions(value: number, axes: RenderAxes): boolean {
         if (value === this.dimensions) {
