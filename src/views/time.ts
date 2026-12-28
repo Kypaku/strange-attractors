@@ -238,9 +238,8 @@ export class TimeGraphRenderer {
         if (maximum === minimum) {
             maximum = minimum + 1;
         }
-        const step = niceStep(maximum - minimum, 6);
-        minimum = Math.floor(minimum / step) * step;
-        return [minimum, maximum, step];
+        // Ось начинается с первой точки хвоста: до неё рисовать нечего.
+        return [minimum, maximum, niceStep(maximum - minimum, 6)];
     }
 
     private drawGraph(
