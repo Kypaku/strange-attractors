@@ -189,29 +189,37 @@ export function distinctColor(colors: readonly string[]): string {
     const normalized = colors
         .map((color) => normalizeHexColor(color))
         .filter((color): color is string => color !== null);
-    const candidates = new Set<string>();
-    for (let hue = 0; hue < 24; hue++) {
-        for (const saturation of [0, 0.55, 0.8, 1]) {
-            for (const lightness of [0.42, 0.56, 0.68, 0.8, 0.94]) {
-                candidates.add(hslToHex(
-                    hue / 24,
-                    saturation,
-                    lightness,
-                ));
+    const candidates = (saturations: readonly number[]) => {
+        const result = new Set<string>();
+        for (let hue = 0; hue < 36; hue++) {
+            for (const saturation of saturations) {
+                for (const lightness of [0.46, 0.56, 0.66]) {
+                    result.add(hslToHex(hue / 36, saturation, lightness));
+                }
             }
         }
-    }
-    let best = '#ffffff';
-    let bestDistance = -1;
-    for (const candidate of candidates) {
-        let distance = Number.POSITIVE_INFINITY;
-        for (const color of normalized) {
-            distance = Math.min(distance, colorDistance(candidate, color));
+        return result;
+    };
+    const brightestAvailable = (
+        available: ReadonlySet<string>,
+    ): [string, number] => {
+        let best = '#ffffff';
+        let bestDistance = -1;
+        for (const candidate of available) {
+            let distance = Number.POSITIVE_INFINITY;
+            for (const color of normalized) {
+                distance = Math.min(distance, colorDistance(candidate, color));
+            }
+            if (distance > bestDistance) {
+                best = candidate;
+                bestDistance = distance;
+            }
         }
-        if (distance > bestDistance) {
-            best = candidate;
-            bestDistance = distance;
-        }
+        return [best, bestDistance];
+    };
+    const vibrant = brightestAvailable(candidates([0.85, 1]));
+    if (vibrant[1] >= 0.12) {
+        return vibrant[0];
     }
-    return best;
+    return brightestAvailable(candidates([0, 0.55, 0.85, 1]))[0];
 }

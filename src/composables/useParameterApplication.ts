@@ -8,6 +8,7 @@ import type {
     ViewerParameters,
     ViewerView,
     VisibleGraphs,
+    VisibleProjections,
 } from '../parameters';
 import type { AttractorSimulation } from '../simulation';
 import type { PaletteUpdate } from './useViewerPalettes';
@@ -25,6 +26,7 @@ interface ParameterRefs {
     trajectory: Ref<TrajectoryMode>;
     view: Ref<ViewerView>;
     graphs: Ref<VisibleGraphs>;
+    projections: Ref<VisibleProjections>;
     customStart: Ref<PolynomialStart>;
 }
 
@@ -69,6 +71,7 @@ export function useParameterApplication(
                 trajectory: value.trajectory,
                 view: value.view,
                 graphs: { ...value.graphs },
+                projections: { ...value.projections },
                 customStart: [...value.customStart],
             });
         if (!applied) {
@@ -91,6 +94,7 @@ export function useParameterApplication(
         options.refs.trajectory.value = value.trajectory;
         options.refs.view.value = value.view;
         options.refs.graphs.value = { ...value.graphs };
+        options.refs.projections.value = { ...value.projections };
         options.refs.customStart.value = [...value.customStart];
         options.persist();
         onResult?.(true);

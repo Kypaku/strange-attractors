@@ -10,7 +10,7 @@ import { useViewerParameters } from './composables/useViewerParameters';
 import { t } from './i18n';
 import { downloadParameters } from './parameterFiles';
 import { loadParameters, saveParameters } from './parameterStorage';
-import type { AttractorParameterValues, TrajectoryMode, ViewerView, VisibleGraphs } from './parameters';
+import type { AttractorParameterValues, TrajectoryMode, ViewerView, VisibleGraphs, VisibleProjections } from './parameters';
 import { AttractorSimulation, type SimulationDiagnostic } from './simulation';
 import type { PolynomialStart } from './equation/polynomial';
 
@@ -31,10 +31,10 @@ const diagnostic = ref<SimulationDiagnostic>(null);
 const trajectory = ref<TrajectoryMode>(initialParameters.trajectory);
 const view = ref<ViewerView>(initialParameters.view);
 const graphs = ref<VisibleGraphs>({ ...initialParameters.graphs });
+const projections = ref<VisibleProjections>({ ...initialParameters.projections });
 const paused = ref(!settings.autostart);
 const hasStarted = ref(settings.autostart);
-const fps = ref('');
-let simulation: AttractorSimulation | null = null;
+const fps = ref(''); let simulation: AttractorSimulation | null = null;
 const {
     customPalettes,
     palette,
@@ -67,6 +67,7 @@ const applyParameters = useParameterApplication({
         trajectory,
         view,
         graphs,
+        projections,
         customStart,
     },
     simulation: () => simulation,
@@ -97,6 +98,7 @@ const {
         trajectory,
         view,
         graphs,
+        projections,
         customStart,
     },
     simulation: () => simulation,
@@ -104,11 +106,10 @@ const {
     persist: persistParameters,
 });
 const {
-    updateCustomEquation,
-    updateCoordinateGrid,
-    updateSingleColor,
-    updateView,
+    updateCustomEquation, updateCoordinateGrid,
+    updateSingleColor, updateView,
     updateGraphs,
+    updateProjections,
     updateFrameRateLimit,
     restoreParameters,
     togglePause,
@@ -121,6 +122,7 @@ const {
     singleColor,
     view,
     graphs,
+    projections,
     paused,
     hasStarted,
     simulation: () => simulation,
@@ -137,16 +139,13 @@ onMounted(() => {
         dt: dt.value,
         count: particleCount.value,
         tail: tail.value,
-        paused: paused.value,
-        autoRotate: autoRotate.value,
-        coordinateGrid: coordinateGrid.value,
-        palette: palette.value,
+        paused: paused.value, autoRotate: autoRotate.value,
+        coordinateGrid: coordinateGrid.value, palette: palette.value,
         singleColor: singleColor.value,
-        customPalette: currentPalette(),
-        trajectory: trajectory.value,
+        customPalette: currentPalette(), trajectory: trajectory.value,
         view: view.value,
         graphs: { ...graphs.value },
-        frameRateLimit: settings.frameRateLimit,
+        projections: { ...projections.value }, frameRateLimit: settings.frameRateLimit,
         onFps: value => { fps.value = value; },
         customStart: customStart.value,
         onDiagnostic: value => { diagnostic.value = value; },
@@ -180,6 +179,7 @@ function persistParameters(): void {
         :trajectory="trajectory"
         :view="view"
         :graphs="graphs"
+        :projections="projections"
         :paused="paused"
         :has-started="hasStarted"
         :autostart="settings.autostart"
@@ -188,10 +188,8 @@ function persistParameters(): void {
         :diagnostic="diagnostic"
         :language="settings.language"
         :frame-rate-limit="settings.frameRateLimit"
-        @update:attractor="updateAttractor"
-        @update:parameter="updateParameter"
-        @update:dt="updateDt"
-        @update:particle-count="updateParticleCount"
+        @update:attractor="updateAttractor" @update:parameter="updateParameter"
+        @update:dt="updateDt" @update:particle-count="updateParticleCount"
         @update:tail="updateTail"
         @update:auto-rotate="updateAutoRotate"
         @update:coordinate-grid="updateCoordinateGrid"
@@ -204,6 +202,7 @@ function persistParameters(): void {
         @update:trajectory="updateTrajectory"
         @update:view="updateView"
         @update:graphs="updateGraphs"
+        @update:projections="updateProjections"
         @save-parameters="downloadParameters(parameterSnapshot())"
         @update:custom-equation="updateCustomEquation"
         @load-parameters="applyParameters"

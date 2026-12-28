@@ -3,24 +3,33 @@ import { computed } from 'vue';
 import { t } from '../i18n';
 import type {
     GraphAxis,
+    ProjectionKey,
     ViewerView,
     VisibleGraphs,
+    VisibleProjections,
 } from '../parameters';
 
 const props = defineProps<{
     view: ViewerView;
     graphs: VisibleGraphs;
+    projections: VisibleProjections;
 }>();
 
 const emit = defineEmits<{
     'update:view': [value: ViewerView];
     'update:graphs': [value: VisibleGraphs];
+    'update:projections': [value: VisibleProjections];
 }>();
 
 const enabledGraphCount = computed(
     () => Number(props.graphs.x)
         + Number(props.graphs.y)
         + Number(props.graphs.z),
+);
+const enabledProjectionCount = computed(
+    () => Number(props.projections.xy)
+        + Number(props.projections.xz)
+        + Number(props.projections.yz),
 );
 
 function updateView(event: Event): void {
@@ -32,7 +41,19 @@ function updateGraph(axis: GraphAxis, event: Event): void {
     if (!checked && enabledGraphCount.value === 1) {
         return;
     }
+
     emit('update:graphs', { ...props.graphs, [axis]: checked });
+}
+
+function updateProjection(projection: ProjectionKey, event: Event): void {
+    const checked = (event.target as HTMLInputElement).checked;
+    if (!checked && enabledProjectionCount.value === 1) {
+        return;
+    }
+    emit('update:projections', {
+        ...props.projections,
+        [projection]: checked,
+    });
 }
 </script>
 
@@ -52,6 +73,17 @@ function updateGraph(axis: GraphAxis, event: Event): void {
         </label>
         <label>
             <input
+                id="view-2d"
+                type="radio"
+                name="view"
+                value="2d"
+                :checked="view === '2d'"
+                @change="updateView"
+            >
+            {{ t('2D: projections') }}
+        </label>
+        <label>
+            <input
                 id="view-1d"
                 type="radio"
                 name="view"
@@ -60,6 +92,22 @@ function updateGraph(axis: GraphAxis, event: Event): void {
                 @change="updateView"
             >
             {{ t('1D: over time') }}
+        </label>
+    </fieldset>
+    <fieldset v-if="view === '2d'" class="graph-control projection-control">
+        <legend>{{ t('Projections') }}</legend>
+        <label
+            v-for="projection in (['xy', 'xz', 'yz'] as const)"
+            :key="projection"
+        >
+            <input
+                :id="`projection-${projection}`"
+                type="checkbox"
+                :checked="projections[projection]"
+                :disabled="projections[projection] && enabledProjectionCount === 1"
+                @change="updateProjection(projection, $event)"
+            >
+            {{ projection }}
         </label>
     </fieldset>
     <fieldset v-if="view === '1d'" class="graph-control">

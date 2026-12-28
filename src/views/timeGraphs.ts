@@ -5,13 +5,15 @@ import type {
     VisibleGraphs,
 } from '../parameters';
 import type { ParticleBuffers } from '../simulationParticles';
-import { niceStep, tickText } from './timeGraphScale';
+import { drawPlotGrid } from '../render/plotGrid';
+import { niceStep } from './timeGraphScale';
 
 const AXES: readonly GraphAxis[] = ['x', 'y', 'z'];
 const AXIS_INDEX: Record<GraphAxis, number> = { x: 0, y: 1, z: 2 };
 const MINIMUM_SIZE = 1; const PLOT_LEFT = 68; const PLOT_RIGHT = 22;
 const COMPACT_PLOT_LEFT = 36; const COMPACT_PLOT_RIGHT = 8; const FPS_LABEL_CLEARANCE = 64;
 const TITLE_HEIGHT = 23; const TIME_AXIS_HEIGHT = 31;
+const FPS_RESERVE_HEIGHT = 28;
 
 interface VerticalScale {
     minimum: number;
@@ -134,7 +136,10 @@ export class TimeGraphRenderer {
             return;
         }
 
-        const graphHeight = this.height / graphCount;
+        const graphHeight = Math.max(
+            MINIMUM_SIZE,
+            (this.height - FPS_RESERVE_HEIGHT) / graphCount,
+        );
         if (this.trajectory === 'points') {
             this.pointImage?.data.fill(0);
         }
@@ -288,85 +293,30 @@ export class TimeGraphRenderer {
         const context = this.context;
         const scale = this.scales[axis];
         const plotHeight = plotBottom - plotTop;
-        context.save();
-        context.font = `${this.compact ? 10 : 12}px "Segoe UI", sans-serif`;
-        context.lineWidth = 1;
-        context.textBaseline = 'middle';
-        context.fillStyle = '#aeb8c9';
-        context.fillText(t(`${axis}(t)`), this.compact ? 5 : 12, plotTop - 10);
-
-        for (
-            let value = Math.ceil(scale.minimum / scale.step) * scale.step;
-            value <= scale.maximum + scale.step * 0.001;
-            value += scale.step
-        ) {
-            const y = plotBottom
-                - (value - scale.minimum)
-                    / (scale.maximum - scale.minimum)
-                    * plotHeight;
-            context.strokeStyle = '#1c2431';
-            context.beginPath();
-            context.moveTo(this.plotLeft, y);
-            context.lineTo(this.plotLeft + plotWidth, y);
-            context.stroke();
-            context.fillStyle = '#7f899c';
-            context.textAlign = 'right';
-            const labelOffset = this.compact ? 4 : 8;
-            context.fillText(
-                tickText(value, scale.step),
-                this.plotLeft - labelOffset,
-                y,
-            );
-        }
-
-        if (showTimeAxis) {
-            this.drawTimeAxis(
-                plotTop,
-                plotBottom,
-                plotWidth,
-                timeMinimum,
-                timeMaximum,
-                timeStep,
-            );
-        }
-        context.restore();
-    }
-
-    private drawTimeAxis(
-        plotTop: number,
-        plotBottom: number,
-        plotWidth: number,
-        minimum: number,
-        maximum: number,
-        step: number,
-    ): void {
-        const context = this.context;
-        const first = Math.ceil(minimum / step) * step;
-        context.textBaseline = 'top';
-        context.textAlign = 'center';
-        for (
-            let value = first;
-            value <= maximum + step * 0.001;
-            value += step
-        ) {
-            const x = this.plotLeft
-                + (value - minimum) / (maximum - minimum) * plotWidth;
-            context.strokeStyle = '#1c2431';
-            context.beginPath();
-            context.moveTo(x, plotBottom - 1);
-            context.lineTo(x, plotTop);
-            context.stroke();
-            context.fillStyle = '#7f899c';
-            context.fillText(tickText(value, step), x, plotBottom + 5);
-        }
-        context.fillStyle = '#aeb8c9';
-        context.textAlign = 'right';
-        const clearance = this.compact ? 28 : FPS_LABEL_CLEARANCE;
-        context.fillText(
-            t('t'),
-            Math.max(this.plotLeft, this.plotLeft + plotWidth - clearance),
-            plotBottom + 18,
-        );
+        drawPlotGrid(context, {
+            left: this.plotLeft,
+            top: plotTop,
+            width: plotWidth,
+            height: plotHeight,
+            vertical: {
+                minimum: scale.minimum,
+                maximum: scale.maximum,
+                step: scale.step,
+                origin: 0,
+                label: t(`${axis}(t)`),
+            },
+            horizontal: showTimeAxis ? {
+                minimum: timeMinimum,
+                maximum: timeMaximum,
+                step: timeStep,
+                origin: 0,
+                label: t('t'),
+            } : undefined,
+            compact: this.compact,
+            verticalTitle: t(`${axis}(t)`),
+            horizontalTitle: showTimeAxis ? t('t') : undefined,
+            rightLabelClearance: FPS_LABEL_CLEARANCE,
+        });
     }
 
     private drawTrajectories(

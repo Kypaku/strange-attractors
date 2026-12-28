@@ -5,6 +5,7 @@ import type {
     ViewerParameters,
     ViewerView,
     VisibleGraphs,
+    VisibleProjections,
 } from '../parameters';
 import type { CustomPalette, PaletteSelection } from '../palettes';
 import type { PolynomialStart } from '../equation/polynomial';
@@ -18,6 +19,7 @@ interface ViewerControlOptions {
     singleColor: Ref<string>;
     view: Ref<ViewerView>;
     graphs: Ref<VisibleGraphs>;
+    projections: Ref<VisibleProjections>;
     paused: Ref<boolean>;
     hasStarted: Ref<boolean>;
     simulation: () => AttractorSimulation | null;
@@ -69,6 +71,15 @@ export function useViewerControls(options: ViewerControlOptions) {
         options.persist();
     }
 
+    function updateProjections(value: VisibleProjections): void {
+        if (!value.xy && !value.xz && !value.yz) {
+            return;
+        }
+        options.projections.value = { ...value };
+        options.simulation()?.setProjections(options.projections.value);
+        options.persist();
+    }
+
     function updateFrameRateLimit(value: number): void {
         options.setFrameRateLimit(value);
         options.simulation()?.setFrameRateLimit(value);
@@ -96,6 +107,7 @@ export function useViewerControls(options: ViewerControlOptions) {
         updateSingleColor,
         updateView,
         updateGraphs,
+        updateProjections,
         updateFrameRateLimit,
         restoreParameters,
         togglePause,

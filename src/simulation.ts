@@ -17,54 +17,23 @@ import type {
     TrajectoryMode,
     ViewerView,
     VisibleGraphs,
+    VisibleProjections,
 } from './parameters';
 import { CoordinateGrid } from './render/coordinateGrid';
+import {
+    createSimulationState,
+    type SimulationOptions,
+    type SimulationState,
+} from './render/simulationState';
 import { SimulationCamera } from './simulationCamera';
 import { SimulationLayout } from './simulationLayout';
 import { ParticleBuffers } from './simulationParticles';
 import { SimulationTiming } from './simulationTiming';
 import { TimeGraphRenderer } from './views/timeGraphs';
+import { ProjectionGraphRenderer } from './views/projectionGraphs';
 import { createTrajectoryPointMaterial } from './trajectoryRendering';
 import type { PolynomialStart } from './equation/polynomial';
 export type SimulationDiagnostic = 'runaway' | 'stationary' | null;
-
-interface SimulationState {
-    key: AttractorKey;
-    parameters: AttractorParameters;
-    dt: number;
-    count: number;
-    tail: number;
-    paused: boolean;
-    palette: PaletteSelection;
-    coordinateGrid: boolean;
-    singleColor: string;
-    customPalette?: CustomPalette;
-    trajectory: TrajectoryMode;
-    view: ViewerView;
-    graphs: VisibleGraphs;
-    customStart: PolynomialStart;
-}
-
-export interface SimulationOptions {
-    attractor: AttractorKey;
-    parameters: AttractorParameters;
-    dt: number;
-    count: number;
-    tail: number;
-    paused: boolean;
-    autoRotate: boolean;
-    palette: PaletteSelection;
-    coordinateGrid: boolean;
-    singleColor: string;
-    customPalette?: CustomPalette;
-    trajectory: TrajectoryMode;
-    view: ViewerView;
-    graphs: VisibleGraphs;
-    frameRateLimit: number;
-    customStart: PolynomialStart;
-    onFps: (fps: string) => void;
-    onDiagnostic?: (value: SimulationDiagnostic) => void;
-}
 
 export class AttractorSimulation {
     private readonly renderer: THREE.WebGLRenderer;
@@ -77,9 +46,11 @@ export class AttractorSimulation {
     private readonly layout: SimulationLayout;
     private readonly timing: SimulationTiming;
     private readonly graphs: TimeGraphRenderer;
+    private readonly projections!: ProjectionGraphRenderer;
     private readonly coordinateGrid: CoordinateGrid;
     private readonly state: SimulationState;
-    private simulationTime = 0;
+    private simulationTime = 0; private readonly projectionOrigin: Vector3Tuple = [0, 0, 0];
+    private readonly projectionBounds = new THREE.Box3();
     private readonly diagnosticCallback: ((value: SimulationDiagnostic) => void) | undefined;
     private frameId = 0;
     private disposed = false;
@@ -89,22 +60,7 @@ export class AttractorSimulation {
         options: SimulationOptions,
     ) {
         this.diagnosticCallback = options.onDiagnostic;
-        this.state = {
-            key: options.attractor,
-            parameters: { ...options.parameters },
-            dt: options.dt,
-            count: options.count,
-            tail: options.tail,
-            paused: options.paused,
-            coordinateGrid: options.coordinateGrid,
-            palette: options.palette,
-            singleColor: options.singleColor,
-            customPalette: options.customPalette,
-            trajectory: options.trajectory,
-            view: options.view,
-            graphs: { ...options.graphs },
-            customStart: [...options.customStart],
-        };
+        this.state = createSimulationState(options);
 
         this.renderer = new THREE.WebGLRenderer({ antialias: true });
         this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -159,6 +115,13 @@ export class AttractorSimulation {
             this.layout.width,
             this.layout.height,
         );
+        this.projections = new ProjectionGraphRenderer(
+            host,
+            this.renderer,
+            this.scene,
+        );
+        this.projections.setOptions(this.state.projections);
+        this.projections.resize(this.layout.left, this.layout.width, this.layout.height);
         this.setView(this.state.view);
         this.timing = new SimulationTiming(
             options.frameRateLimit,
@@ -215,6 +178,7 @@ export class AttractorSimulation {
         this.state.view = value;
         this.timing?.resetControlElapsed();
         const graphView = value === '1d';
+        const projectionView = value === '2d';
         if (graphView) {
             this.renderer.domElement.remove();
         } else if (!this.renderer.domElement.isConnected) {
@@ -222,12 +186,29 @@ export class AttractorSimulation {
         }
         this.graphs.setActive(graphView);
         this.graphs.render();
+        this.projections.setActive(projectionView);
+        this.coordinateGrid.setVisible(
+            value === '3d' && this.state.coordinateGrid,
+        );
+        if (projectionView) {
+            this.projections.render(this.particles.getBounds());
+        }
     }
 
     setGraphs(value: VisibleGraphs): void {
         this.state.graphs = { ...value };
         this.graphs.setOptions(this.state.graphs, this.state.trajectory);
         this.graphs.render();
+    }
+
+    setProjections(value: VisibleProjections): void {
+        this.state.projections = { ...value };
+        this.projections.setOptions(this.state.projections);
+        this.projections.reset(
+            this.projectionBounds,
+            this.projectionOrigin,
+        );
+        this.projections.render(this.particles.getBounds());
     }
 
     setParticleCount(value: number): boolean {
@@ -252,7 +233,7 @@ export class AttractorSimulation {
 
     setCoordinateGrid(value: boolean): void {
         this.state.coordinateGrid = value;
-        this.coordinateGrid.setVisible(value);
+        this.coordinateGrid.setVisible(value && this.state.view === '3d');
     }
 
     applyParameters(options: {
@@ -269,6 +250,7 @@ export class AttractorSimulation {
         trajectory: TrajectoryMode;
         view: ViewerView;
         graphs: VisibleGraphs;
+        projections: VisibleProjections;
         customStart: PolynomialStart;
     }): boolean {
         if (!this.particles.applyCapacity(options.count, options.tail)) {
@@ -285,10 +267,13 @@ export class AttractorSimulation {
         this.state.trajectory = options.trajectory;
         this.state.view = options.view;
         this.state.graphs = { ...options.graphs };
+        this.state.projections = { ...options.projections };
         this.state.customStart = [...options.customStart];
         this.state.coordinateGrid = options.coordinateGrid;
         this.camera.setAutoRotate(options.autoRotate);
-        this.coordinateGrid.setVisible(options.coordinateGrid);
+        this.coordinateGrid.setVisible(
+            options.coordinateGrid && options.view === '3d',
+        );
         this.timing.reset();
         this.particles.configure({
             count: options.count,
@@ -301,6 +286,7 @@ export class AttractorSimulation {
         this.rebuild(true);
         this.setView(options.view);
         this.setGraphs(options.graphs);
+        this.setProjections(options.projections);
         return true;
     }
 
@@ -336,6 +322,7 @@ export class AttractorSimulation {
         window.cancelAnimationFrame(this.frameId);
         this.layout.dispose();
         this.graphs.dispose();
+        this.projections.dispose();
         this.camera.dispose();
         this.coordinateGrid.dispose();
         this.particles.dispose();
@@ -405,10 +392,14 @@ export class AttractorSimulation {
                 ? runaway ? 'runaway' : stationary ? 'stationary' : null
                 : null,
         );
+        this.projectionOrigin[0] = state[0];
+        this.projectionOrigin[1] = state[1];
+        this.projectionOrigin[2] = state[2];
+        let trajectoryBounds: THREE.Box3;
         if (fit) {
             this.coordinateGrid.setOrigin(state);
             this.particles.setRenderOrigin(state);
-            const trajectoryBounds = this.camera.fit(
+            trajectoryBounds = this.camera.fit(
                 state,
                 definition,
                 this.state.parameters,
@@ -427,14 +418,17 @@ export class AttractorSimulation {
         } else {
             this.coordinateGrid.setOrigin(state);
             this.particles.setRenderOrigin(state);
-            this.coordinateGrid.update(this.camera.measure(
+            trajectoryBounds = this.camera.measure(
                 state,
                 definition,
                 this.state.parameters,
                 step,
-            ));
+            );
+            this.coordinateGrid.update(trajectoryBounds);
         }
         this.particles.rebuild(state);
+        this.projectionBounds.copy(trajectoryBounds);
+        this.projections.reset(trajectoryBounds, this.projectionOrigin);
     }
 
     private startPoint(): PolynomialStart {
@@ -453,6 +447,11 @@ export class AttractorSimulation {
         if (resized) {
             this.layout.resize();
             this.graphs.resize(
+                this.layout.left,
+                this.layout.width,
+                this.layout.height,
+            );
+            this.projections.resize(
                 this.layout.left,
                 this.layout.width,
                 this.layout.height,
@@ -481,6 +480,8 @@ export class AttractorSimulation {
         const controlElapsed = this.timing.consumeControlElapsed();
         if (this.state.view === '1d') {
             this.graphs.render();
+        } else if (this.state.view === '2d') {
+            this.projections.render(this.particles.getBounds());
         } else {
             this.camera.update(controlElapsed);
             this.coordinateGrid.updateOrientation(

@@ -252,6 +252,10 @@ select {
     z-index: 0;
 }
 
+#projection-graphs {
+    z-index: 1;
+}
+
 .display-options {
     display: flex;
     flex-wrap: wrap;

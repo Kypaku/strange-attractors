@@ -23,6 +23,7 @@ import type {
     ViewerParameters,
     ViewerView,
     VisibleGraphs,
+    VisibleProjections,
 } from '../parameters';
 import DisplayOptions from './DisplayOptions.vue';
 import SettingsDialog from './SettingsDialog.vue';
@@ -49,6 +50,7 @@ const props = defineProps<{
     trajectory: TrajectoryMode;
     view: ViewerView;
     graphs: VisibleGraphs;
+    projections: VisibleProjections;
     paused: boolean;
     hasStarted: boolean;
     autostart: boolean;
@@ -75,6 +77,7 @@ const emit = defineEmits<{
     'update:trajectory': [value: TrajectoryMode];
     'update:view': [value: ViewerView];
     'update:graphs': [value: VisibleGraphs];
+    'update:projections': [value: VisibleProjections];
     saveParameters: [];
     loadParameters: [
         value: ViewerParameters,
@@ -116,8 +119,10 @@ function inputAttractor(event: Event): AttractorKey {
         <ViewControl
             :view="view"
             :graphs="graphs"
+            :projections="projections"
             @update:view="emit('update:view', $event)"
             @update:graphs="emit('update:graphs', $event)"
+            @update:projections="emit('update:projections', $event)"
         />
 
         <div class="sec">{{ t('Parameters') }}</div>
@@ -197,7 +202,7 @@ function inputAttractor(event: Event): AttractorKey {
         <DisplayOptions
             :auto-rotate="autoRotate"
             :coordinate-grid="coordinateGrid"
-            :disabled="view === '1d'"
+            :disabled="view !== '3d'"
             @update:auto-rotate="emit('update:autoRotate', $event)"
             @update:coordinate-grid="emit('update:coordinateGrid', $event)"
         />

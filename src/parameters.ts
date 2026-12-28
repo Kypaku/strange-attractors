@@ -18,9 +18,11 @@ export const PARAMETERS_FORMAT_VERSION = 1;
 
 export type AttractorParameterValues = Record<AttractorKey, AttractorParameters>;
 export type TrajectoryMode = 'lines' | 'points';
-export type ViewerView = '3d' | '1d';
+export type ViewerView = '3d' | '2d' | '1d';
 export type GraphAxis = 'x' | 'y' | 'z';
 export type VisibleGraphs = Record<GraphAxis, boolean>;
+export type ProjectionKey = 'xy' | 'xz' | 'yz';
+export type VisibleProjections = Record<ProjectionKey, boolean>;
 
 export interface ViewerParameters {
     attractor: AttractorKey;
@@ -34,6 +36,7 @@ export interface ViewerParameters {
     trajectory: TrajectoryMode;
     view: ViewerView;
     graphs: VisibleGraphs;
+    projections: VisibleProjections;
     customPalette?: CustomPalette;
     coordinateGrid: boolean;
     customStart: PolynomialStart;
@@ -54,6 +57,11 @@ export const DEFAULT_GRAPHS: VisibleGraphs = {
     x: true,
     y: true,
     z: true,
+};
+export const DEFAULT_PROJECTIONS: VisibleProjections = {
+    xy: true,
+    xz: true,
+    yz: true,
 };
 
 export function isFiniteNumber(value: unknown): value is number {
@@ -82,7 +90,7 @@ export function isTrajectoryMode(value: unknown): value is TrajectoryMode {
 }
 
 export function isViewerView(value: unknown): value is ViewerView {
-    return value === '3d' || value === '1d';
+    return value === '3d' || value === '2d' || value === '1d';
 }
 
 function normalizeGraphs(value: unknown): VisibleGraphs {
@@ -97,6 +105,26 @@ function normalizeGraphs(value: unknown): VisibleGraphs {
     return graphs.x || graphs.y || graphs.z
         ? graphs
         : { ...DEFAULT_GRAPHS };
+}
+
+function normalizeProjections(value: unknown): VisibleProjections {
+    if (!isRecord(value)) {
+        return { ...DEFAULT_PROJECTIONS };
+    }
+    const projections = {
+        xy: typeof value.xy === 'boolean'
+            ? value.xy
+            : DEFAULT_PROJECTIONS.xy,
+        xz: typeof value.xz === 'boolean'
+            ? value.xz
+            : DEFAULT_PROJECTIONS.xz,
+        yz: typeof value.yz === 'boolean'
+            ? value.yz
+            : DEFAULT_PROJECTIONS.yz,
+    };
+    return projections.xy || projections.xz || projections.yz
+        ? projections
+        : { ...DEFAULT_PROJECTIONS };
 }
 
 export function createDefaultParameters(): ViewerParameters {
@@ -120,6 +148,7 @@ export function createDefaultParameters(): ViewerParameters {
         trajectory: DEFAULT_TRAJECTORY,
         view: DEFAULT_VIEW,
         graphs: { ...DEFAULT_GRAPHS },
+        projections: { ...DEFAULT_PROJECTIONS },
         customStart: [...DEFAULT_CUSTOM_START] as PolynomialStart,
     };
 }
@@ -205,6 +234,7 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
                 : defaults.trajectory,
         view: isViewerView(stored.view) ? stored.view : defaults.view,
         graphs: normalizeGraphs(stored.graphs),
+        projections: normalizeProjections(stored.projections),
         customPalette: normalizeCustomPalette(stored.customPalette) ?? undefined,
         customStart: normalizeCustomStart(stored.customStart),
     };
