@@ -28,7 +28,7 @@ export class WideLines {
         ).data;
         this.material = new LineMaterial({
             color: 0xffffff,
-            linewidth: height / 720,
+            linewidth: 2.25 * height / 1080,
             vertexColors: true,
             opacity: direct ? 0.95 : 0.04,
             transparent: true,
@@ -43,11 +43,12 @@ export class WideLines {
         this.material.fragmentShader = this.material.fragmentShader
             .replace('float alpha = opacity;', [
                 'float alpha = opacity;',
-                'float coverage = 1.0 - smoothstep(0.65, 1.0, abs(vUv.y));',
+                'float capWeight = abs(vUv.y) > 1.0 ? 0.5 : 1.0;',
             ].join('\n'))
             .replace(
                 'gl_FragColor = vec4( diffuseColor.rgb, alpha );',
-                'gl_FragColor = vec4(diffuseColor.rgb * coverage, alpha * coverage);',
+                'gl_FragColor = vec4('
+                    + 'diffuseColor.rgb * capWeight, alpha * capWeight);',
             )
             .replace('#include <colorspace_fragment>', '')
             .replace('#include <tonemapping_fragment>', '');

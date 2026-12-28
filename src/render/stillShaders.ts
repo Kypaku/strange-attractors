@@ -53,22 +53,13 @@ uniform sampler2D densityTexture;
 uniform float reference;
 uniform float brightness;
 uniform vec3 background;
-uniform vec2 inverseSize;
 uniform float directOutput;
-uniform float saturationLimit;
-uniform float saturationLift;
 varying vec2 vUv;
 void main() {
     vec3 accumulated = texture2D(densityTexture, vUv).rgb;
-    bool frameBorder = vUv.x < inverseSize.x * 2.0
-        || vUv.x > 1.0 - inverseSize.x * 2.0
-        || vUv.y < inverseSize.y * 2.0
-        || vUv.y > 1.0 - inverseSize.y * 2.0;
     if (directOutput > 0.5) {
         vec3 direct = min(accumulated * max(brightness, 0.0), vec3(1.0));
-        gl_FragColor = frameBorder
-            ? vec4(0.0, 0.0, 0.0, 1.0)
-            : vec4(background + direct, 1.0);
+        gl_FragColor = vec4(background + direct, 1.0);
         #include <colorspace_fragment>
         return;
     }
@@ -82,24 +73,10 @@ void main() {
     vec3 pureHue = chromaPeak > 0.0000001
         ? chroma / chromaPeak
         : accumulated / max(luminance, 0.0000001);
-    float maximum = max(max(saturated.r, saturated.g), saturated.b);
-    float minimumValue = min(min(saturated.r, saturated.g), saturated.b);
-    float currentSaturation = maximum > 0.0
-        ? (maximum - minimumValue) / maximum
-        : 0.0;
-    float targetSaturation = min(saturationLimit, 1.0);
-    float lift = saturationLift * clamp(
-        (targetSaturation - currentSaturation)
-            / max(1.0 - currentSaturation, 0.0000001),
-        0.0,
-        1.0
-    );
-    vec3 colourful = mix(saturated, pureHue * maximum, lift);
+    vec3 colourful = mix(saturated, pureHue * mapped, 0.82);
     vec3 exposed = colourful * pow(max(brightness, 0.01), 0.35);
     float ceiling = min(0.88, 0.82 + 0.06 * log2(max(brightness, 1.0)));
     vec3 limited = exposed * min(1.0, ceiling / max(max(exposed.r, exposed.g), exposed.b));
-    gl_FragColor = frameBorder
-        ? vec4(0.0, 0.0, 0.0, 1.0)
-        : vec4(background + limited, 1.0);
+    gl_FragColor = vec4(background + limited, 1.0);
     #include <colorspace_fragment>
 }`;

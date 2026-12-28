@@ -212,9 +212,6 @@ export class DensityCanvas {
             this.source.singleColor,
             this.source.customPalette,
         );
-        if (!this.settings.directOutput) {
-            return [value.r, value.g, value.b];
-        }
         const linear = new THREE.Color().setRGB(
             value.r,
             value.g,
@@ -243,12 +240,19 @@ export class DensityCanvas {
             stencilBuffer: false,
         });
         target.texture.colorSpace = THREE.NoColorSpace;
-        this.renderer.setRenderTarget(target);
-        this.renderer.clear();
-        const status = context.checkFramebufferStatus(context.FRAMEBUFFER);
-        this.renderer.setRenderTarget(null);
-        if (status !== context.FRAMEBUFFER_COMPLETE) {
+        const samples = this.sampleCounts();
+        let complete = false;
+        for (const count of samples) {
+            target.samples = count;
+            this.renderer.setRenderTarget(target);
+            this.renderer.clear();
+            complete = context.checkFramebufferStatus(context.FRAMEBUFFER)
+                === context.FRAMEBUFFER_COMPLETE;
+            this.renderer.setRenderTarget(null);
+            if (complete) break;
             target.dispose();
+        }
+        if (!complete) {
             const largest = this.probeLargestSide(type);
             this.renderer.dispose();
             throw new Error(`MAXIMUM_SIDE:${largest}`);
@@ -385,23 +389,8 @@ export class DensityCanvas {
                     reference: { value: this.reference },
                     brightness: { value: this.settings.brightness },
                     background: { value: BACKGROUND },
-                    inverseSize: {
-                        value: new THREE.Vector2(1 / this.width, 1 / this.height),
-                    },
                     directOutput: {
                         value: this.settings.directOutput ? 1 : 0,
-                    },
-                    saturationLimit: {
-                        value: this.paletteSaturation(),
-                    },
-                    saturationLift: {
-                        value: this.source.palette === 'rainbow'
-                            || this.source.palette === 'neon'
-                            ? 1
-                            : this.source.palette === 'ocean'
-                                || this.source.palette === 'forest'
-                                ? 0.82
-                                : 0,
                     },
                 },
                 vertexShader: OUTPUT_VERTEX,
@@ -436,21 +425,13 @@ export class DensityCanvas {
         this.wideLines.object.visible = this.settings.trajectory === 'lines';
     }
 
-    private paletteSaturation(): number {
-        let total = 0;
-        const count = Math.max(1, Math.min(12, this.settings.particles));
-        for (let index = 0; index < count; index++) {
-            const color = paletteColor(
-                this.source.palette,
-                index,
-                count,
-                this.source.singleColor,
-                this.source.customPalette,
-            );
-            const maximum = Math.max(color.r, color.g, color.b);
-            const minimum = Math.min(color.r, color.g, color.b);
-            total += maximum > 0 ? (maximum - minimum) / maximum : 0;
+    private sampleCounts(): number[] {
+        if (this.settings.trajectory !== 'lines') return [0];
+        const maximum = Math.min(2, this.renderer.capabilities.maxSamples);
+        const result: number[] = [];
+        for (let count = maximum; count > 0; count = Math.floor(count / 2)) {
+            result.push(count);
         }
-        return total / count;
+        return [...new Set([...result, 0])];
     }
 }
