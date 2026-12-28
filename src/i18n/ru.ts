@@ -119,6 +119,30 @@ const ru: Record<string, string> = {
         'Траектория уходит в бесконечность; показана безопасная начальная точка.',
     'The trajectory stays at one point.':
         'Траектория остаётся в одной точке.',
+    'Render': 'Рендер',
+    'Close render': 'Закрыть рендер',
+    'Rendering is available in 3D view only.':
+        'Рендер доступен только в трёхмерном виде.',
+    'Size': 'Размер',
+    'Window size': 'Размер окна',
+    'Full HD 1920×1080': 'Full HD 1920×1080',
+    '4K 3840×2160': '4K 3840×2160',
+    'Square 4096×4096': 'Квадрат 4096×4096',
+    'Custom': 'Произвольный',
+    'Width': 'Ширина',
+    'Height': 'Высота',
+    'Points per particle': 'Точек на частицу',
+    'Show particle heads': 'Показывать головки частиц',
+    'Brightness': 'Яркость',
+    'Start render': 'Начать рендер',
+    'Save PNG': 'Сохранить PNG',
+    'The simulation is not ready yet.': 'Симуляция ещё не готова.',
+    'The graphics card cannot create this image. Largest possible side:':
+        'Видеокарта не может создать такое изображение. Наибольшая возможная сторона:',
+    'This graphics card does not support floating-point render targets.':
+        'Видеокарта не поддерживает цели рендера с плавающей точкой.',
+    'The picture could not be rendered. Please reduce its size or particle count.':
+        'Не удалось создать изображение. Уменьшите размер или число частиц.',
 };
 
 export default ru;

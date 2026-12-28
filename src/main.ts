@@ -9,6 +9,7 @@ import './styles/equation-preview.css';
 import './styles/overlay.css';
 import './styles/palette-editor.css';
 import './styles/equation-dialog.css';
+import './styles/render-dialog.css';
 
 watchEffect(() => {
     document.documentElement.lang = locale.value;

@@ -2,18 +2,17 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import type { AttractorKey } from './attractors/definitions';
 import ControlPanel from './components/controls/ControlPanel.vue';
+import ViewerOverlay from './components/controls/ViewerOverlay.vue';
 import { useParameterApplication } from './composables/useParameterApplication';
 import { useSettings } from './composables/useSettings';
 import { useViewerControls } from './composables/useViewerControls';
 import { useViewerPalettes } from './composables/useViewerPalettes';
 import { useViewerParameters } from './composables/useViewerParameters';
-import { t } from './i18n/index';
 import { downloadParameters } from './parameters/files';
 import { loadParameters, saveParameters } from './parameters/storage';
 import type { AttractorParameterValues, TrajectoryMode, ViewerView, VisibleGraphs, VisibleProjections } from './parameters/schema';
 import { AttractorSimulation, type SimulationDiagnostic } from './simulation/engine';
 import type { PolynomialStart } from './attractors/equation/polynomial';
-
 const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
 const initialParameters = loadParameters();
 const sceneHost = ref<HTMLElement | null>(null);
@@ -159,6 +158,7 @@ onMounted(() => {
     }
 });
 onBeforeUnmount(() => simulation?.dispose());
+const getRenderSource = () => simulation?.getStillRenderSource() ?? null;
 function persistParameters(): void {
     saveParameters(parameterSnapshot());
 }
@@ -188,6 +188,7 @@ function persistParameters(): void {
         :diagnostic="diagnostic"
         :language="settings.language"
         :frame-rate-limit="settings.frameRateLimit"
+        :get-render-source="getRenderSource"
         @update:attractor="updateAttractor" @update:parameter="updateParameter"
         @update:dt="updateDt" @update:particle-count="updateParticleCount"
         @update:tail="updateTail"
@@ -212,9 +213,7 @@ function persistParameters(): void {
         @update:frame-rate-limit="updateFrameRateLimit"
         @toggle-pause="togglePause"
         @reset="reset"
+        @suspend-render="simulation?.setRenderSuspended($event)"
     />
-    <div v-if="view === '3d'" id="hint">
-        {{ t('LMB — rotate · scroll — zoom · RMB — pan · “Reset” fits the attractor in view') }}
-    </div>
-    <div id="fps">{{ fps }}</div>
+    <ViewerOverlay :view="view" :fps="fps" />
 </template>
