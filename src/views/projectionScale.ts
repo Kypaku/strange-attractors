@@ -2,6 +2,10 @@ import type { ParticleBuffers } from '../simulation/particles';
 import { niceStep } from './scale';
 
 export interface ProjectionScale {
+    horizontalDataMinimum: number;
+    horizontalDataMaximum: number;
+    verticalDataMinimum: number;
+    verticalDataMaximum: number;
     horizontalMinimum: number;
     horizontalMaximum: number;
     verticalMinimum: number;
@@ -13,6 +17,10 @@ export interface ProjectionScale {
 
 export function createProjectionScale(): ProjectionScale {
     return {
+        horizontalDataMinimum: Infinity,
+        horizontalDataMaximum: -Infinity,
+        verticalDataMinimum: Infinity,
+        verticalDataMaximum: -Infinity,
         horizontalMinimum: -1,
         horizontalMaximum: 1,
         verticalMinimum: -1,
@@ -31,6 +39,10 @@ export function updateProjectionScale(
     verticalMaximum: number,
 ): void {
     if (!scale.initialized) {
+        scale.horizontalDataMinimum = horizontalMinimum;
+        scale.horizontalDataMaximum = horizontalMaximum;
+        scale.verticalDataMinimum = verticalMinimum;
+        scale.verticalDataMaximum = verticalMaximum;
         initializeProjectionScale(
             scale,
             horizontalMinimum,
@@ -38,18 +50,36 @@ export function updateProjectionScale(
             verticalMinimum,
             verticalMaximum,
         );
-    } else if (
+        return;
+    }
+    scale.horizontalDataMinimum = Math.min(
+        scale.horizontalDataMinimum,
+        horizontalMinimum,
+    );
+    scale.horizontalDataMaximum = Math.max(
+        scale.horizontalDataMaximum,
+        horizontalMaximum,
+    );
+    scale.verticalDataMinimum = Math.min(
+        scale.verticalDataMinimum,
+        verticalMinimum,
+    );
+    scale.verticalDataMaximum = Math.max(
+        scale.verticalDataMaximum,
+        verticalMaximum,
+    );
+    if (
         horizontalMinimum < scale.horizontalMinimum
         || horizontalMaximum > scale.horizontalMaximum
         || verticalMinimum < scale.verticalMinimum
         || verticalMaximum > scale.verticalMaximum
     ) {
-        expandProjectionScale(
+        initializeProjectionScale(
             scale,
-            horizontalMinimum,
-            horizontalMaximum,
-            verticalMinimum,
-            verticalMaximum,
+            scale.horizontalDataMinimum,
+            scale.horizontalDataMaximum,
+            scale.verticalDataMinimum,
+            scale.verticalDataMaximum,
         );
     }
 }
@@ -118,51 +148,6 @@ function initializeProjectionScale(
         (verticalMaximum + verticalPadding) / scale.verticalStep,
     ) * scale.verticalStep;
     scale.initialized = true;
-}
-
-function expandProjectionScale(
-    scale: ProjectionScale,
-    horizontalMinimum: number,
-    horizontalMaximum: number,
-    verticalMinimum: number,
-    verticalMaximum: number,
-): void {
-    const expandedHorizontalMinimum = Math.min(
-        scale.horizontalMinimum,
-        horizontalMinimum,
-    );
-    const expandedHorizontalMaximum = Math.max(
-        scale.horizontalMaximum,
-        horizontalMaximum,
-    );
-    const expandedVerticalMinimum = Math.min(
-        scale.verticalMinimum,
-        verticalMinimum,
-    );
-    const expandedVerticalMaximum = Math.max(
-        scale.verticalMaximum,
-        verticalMaximum,
-    );
-    scale.horizontalStep = niceStep(
-        expandedHorizontalMaximum - expandedHorizontalMinimum,
-        5,
-    );
-    scale.verticalStep = niceStep(
-        expandedVerticalMaximum - expandedVerticalMinimum,
-        5,
-    );
-    scale.horizontalMinimum = Math.floor(
-        expandedHorizontalMinimum / scale.horizontalStep,
-    ) * scale.horizontalStep - scale.horizontalStep;
-    scale.horizontalMaximum = Math.ceil(
-        expandedHorizontalMaximum / scale.horizontalStep,
-    ) * scale.horizontalStep + scale.horizontalStep;
-    scale.verticalMinimum = Math.floor(
-        expandedVerticalMinimum / scale.verticalStep,
-    ) * scale.verticalStep - scale.verticalStep;
-    scale.verticalMaximum = Math.ceil(
-        expandedVerticalMaximum / scale.verticalStep,
-    ) * scale.verticalStep + scale.verticalStep;
 }
 
 function padding(minimum: number, maximum: number): number {
