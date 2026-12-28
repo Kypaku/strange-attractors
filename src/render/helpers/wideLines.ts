@@ -15,7 +15,7 @@ export class WideLines {
     private readonly colorBuffer: THREE.InterleavedBuffer;
     private readonly material: LineMaterial;
 
-    constructor(width: number, height: number) {
+    constructor(width: number, height: number, direct = false) {
         this.geometry.setPositions(this.positions);
         this.geometry.setColors(this.colors);
         this.positionBuffer = (
@@ -28,9 +28,9 @@ export class WideLines {
         ).data;
         this.material = new LineMaterial({
             color: 0xffffff,
-            linewidth: 3.6 * Math.pow(height / 1080, 0.85),
+            linewidth: height / 720,
             vertexColors: true,
-            opacity: 0.04,
+            opacity: direct ? 0.95 : 0.04,
             transparent: true,
             depthTest: false,
             depthWrite: false,
@@ -43,8 +43,12 @@ export class WideLines {
         this.material.fragmentShader = this.material.fragmentShader
             .replace('float alpha = opacity;', [
                 'float alpha = opacity;',
-                'alpha *= 1.0 - smoothstep(0.55, 1.0, abs(vUv.x));',
+                'float coverage = 1.0 - smoothstep(0.65, 1.0, abs(vUv.y));',
             ].join('\n'))
+            .replace(
+                'gl_FragColor = vec4( diffuseColor.rgb, alpha );',
+                'gl_FragColor = vec4(diffuseColor.rgb * coverage, alpha * coverage);',
+            )
             .replace('#include <colorspace_fragment>', '')
             .replace('#include <tonemapping_fragment>', '');
         this.object = new LineSegments2(this.geometry, this.material);

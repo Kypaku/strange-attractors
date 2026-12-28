@@ -10,6 +10,10 @@ import {
     STATS_VERTEX,
 } from '../stillShaders';
 import type { StillRenderSource } from '../stillTypes';
+import {
+    createFrameCamera,
+    fitFrameCameraToChunks,
+} from './frameCamera';
 import { WideLines } from './wideLines';
 
 const BACKGROUND = new THREE.Color(0x05070a);
@@ -18,6 +22,8 @@ export interface DensityFrameSettings {
     particles: number;
     trajectory: TrajectoryMode;
     brightness: number;
+    directOutput?: boolean;
+    fitForTurns?: boolean;
 }
 
 export interface DensityChunk {
@@ -39,6 +45,7 @@ export class DensityCanvas {
     private outputScene?: THREE.Scene;
     private outputCamera?: THREE.OrthographicCamera;
     private readonly initialPosition = new THREE.Vector3();
+    private readonly initialTarget = new THREE.Vector3();
     private reference = 0.01;
     private disposed = false;
 
@@ -73,14 +80,25 @@ export class DensityCanvas {
         this.renderer.autoClear = false;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.setClearColor(0x000000, 0);
-        this.camera = this.createCamera();
+        const frameCamera = createFrameCamera(
+            source,
+            width,
+            height,
+            Boolean(settings.fitForTurns),
+        );
+        this.camera = frameCamera.camera;
+        this.initialTarget.copy(frameCamera.target);
         this.accumulation = this.createAccumulationTarget();
         this.pointMaterial = this.createPointMaterial();
         this.points = new THREE.Points(this.pointGeometry, this.pointMaterial);
         this.points.frustumCulled = false;
         this.points.visible = settings.trajectory === 'points';
         this.scene.add(this.points);
-        this.wideLines = new WideLines(width, height);
+        this.wideLines = new WideLines(
+            width,
+            height,
+            Boolean(settings.directOutput),
+        );
         this.wideLines.object.visible = settings.trajectory === 'lines';
         this.scene.add(this.wideLines.object);
         this.initialPosition.copy(this.camera.position);
@@ -88,6 +106,19 @@ export class DensityCanvas {
 
     get canvas(): HTMLCanvasElement {
         return this.renderer.domElement;
+    }
+
+    fitCameraToChunks(chunks: DensityChunk[]): void {
+        if (!this.settings.fitForTurns) return;
+        const target = fitFrameCameraToChunks(
+            this.camera,
+            this.initialTarget,
+            this.source.camera,
+            chunks,
+        );
+        if (!target) return;
+        this.initialPosition.copy(this.camera.position);
+        this.initialTarget.copy(target);
     }
 
     beginFrame(): void {
@@ -112,15 +143,18 @@ export class DensityCanvas {
             colors.set(this.particleRgb(index), index * 3);
         }
         this.pointMaterial.uniforms.pointSize.value =
-            Math.max(3, 4.5 * this.height / 1080);
-        this.pointMaterial.uniforms.pointWeight.value = 1.2;
+            Math.max(3, 6 * this.height / 720);
+        this.pointMaterial.uniforms.pointWeight.value =
+            this.settings.directOutput ? 0.95 : 1.2;
         this.updateGeometry(heads, colors, this.settings.particles);
         this.renderer.render(this.scene, this.camera);
         this.restoreTrajectoryAppearance();
     }
 
     async endFrame(fixedReference?: number): Promise<number> {
-        if (fixedReference === undefined) {
+        if (this.settings.directOutput) {
+            this.reference = 1;
+        } else if (fixedReference === undefined) {
             await this.measureDensity();
         } else {
             this.reference = fixedReference;
@@ -130,7 +164,7 @@ export class DensityCanvas {
     }
 
     setCameraTurns(turns: number): void {
-        const target = new THREE.Vector3().fromArray(this.source.camera.target);
+        const target = this.initialTarget;
         const offset = this.initialPosition.clone().sub(target);
         offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), turns * Math.PI * 2);
         this.camera.position.copy(target).add(offset);
@@ -178,30 +212,16 @@ export class DensityCanvas {
             this.source.singleColor,
             this.source.customPalette,
         );
-        return [value.r, value.g, value.b];
-    }
-
-    private createCamera(): THREE.PerspectiveCamera {
-        const snapshot = this.source.camera;
-        const camera = new THREE.PerspectiveCamera(
-            snapshot.fov,
-            this.width / this.height,
-            snapshot.near,
-            snapshot.far,
-        );
-        camera.up.fromArray(snapshot.up);
-        camera.position.fromArray(snapshot.position);
-        const targetAspect = this.width / this.height;
-        const sourceAspect = this.source.windowWidth / this.source.windowHeight;
-        if (targetAspect < sourceAspect) {
-            const target = new THREE.Vector3().fromArray(snapshot.target);
-            camera.position.sub(target).multiplyScalar(
-                sourceAspect / targetAspect,
-            ).add(target);
+        if (!this.settings.directOutput) {
+            return [value.r, value.g, value.b];
         }
-        camera.lookAt(...snapshot.target);
-        camera.updateProjectionMatrix();
-        return camera;
+        const linear = new THREE.Color().setRGB(
+            value.r,
+            value.g,
+            value.b,
+            THREE.SRGBColorSpace,
+        );
+        return [linear.r, linear.g, linear.b];
     }
 
     private createAccumulationTarget(): THREE.WebGLRenderTarget {
@@ -262,12 +282,14 @@ export class DensityCanvas {
     }
 
     private createPointMaterial(): THREE.ShaderMaterial {
-        const pointSize = 2 * this.height / 1080
-            * (this.settings.trajectory === 'lines' ? 1 : 1.4);
+        const pointSize = this.height / 720
+            * (this.settings.trajectory === 'lines' ? 1 : 2);
         return new THREE.ShaderMaterial({
             uniforms: {
                 pointSize: { value: Math.max(1.5, pointSize) },
-                pointWeight: { value: 0.075 },
+                pointWeight: {
+                    value: this.settings.directOutput ? 0.95 : 0.075,
+                },
             },
             vertexShader: POINT_VERTEX,
             fragmentShader: POINT_FRAGMENT,
@@ -363,7 +385,24 @@ export class DensityCanvas {
                     reference: { value: this.reference },
                     brightness: { value: this.settings.brightness },
                     background: { value: BACKGROUND },
-                    rainbow: { value: this.source.palette === 'rainbow' ? 1 : 0 },
+                    inverseSize: {
+                        value: new THREE.Vector2(1 / this.width, 1 / this.height),
+                    },
+                    directOutput: {
+                        value: this.settings.directOutput ? 1 : 0,
+                    },
+                    saturationLimit: {
+                        value: this.paletteSaturation(),
+                    },
+                    saturationLift: {
+                        value: this.source.palette === 'rainbow'
+                            || this.source.palette === 'neon'
+                            ? 1
+                            : this.source.palette === 'ocean'
+                                || this.source.palette === 'forest'
+                                ? 0.82
+                                : 0,
+                    },
                 },
                 vertexShader: OUTPUT_VERTEX,
                 fragmentShader: OUTPUT_FRAGMENT,
@@ -381,17 +420,37 @@ export class DensityCanvas {
         }
         this.outputMaterial.uniforms.reference.value = this.reference;
         this.renderer.setRenderTarget(null);
+        this.renderer.clear();
         this.renderer.render(this.outputScene!, this.outputCamera!);
     }
 
     private restoreTrajectoryAppearance(): void {
         this.pointMaterial.uniforms.pointSize.value = Math.max(
             1.5,
-            2 * this.height / 1080
-                * (this.settings.trajectory === 'lines' ? 1 : 1.4),
+            this.height / 720
+                * (this.settings.trajectory === 'lines' ? 1 : 2),
         );
-        this.pointMaterial.uniforms.pointWeight.value = 0.075;
+        this.pointMaterial.uniforms.pointWeight.value =
+            this.settings.directOutput ? 0.95 : 0.075;
         this.points.visible = this.settings.trajectory === 'points';
         this.wideLines.object.visible = this.settings.trajectory === 'lines';
+    }
+
+    private paletteSaturation(): number {
+        let total = 0;
+        const count = Math.max(1, Math.min(12, this.settings.particles));
+        for (let index = 0; index < count; index++) {
+            const color = paletteColor(
+                this.source.palette,
+                index,
+                count,
+                this.source.singleColor,
+                this.source.customPalette,
+            );
+            const maximum = Math.max(color.r, color.g, color.b);
+            const minimum = Math.min(color.r, color.g, color.b);
+            total += maximum > 0 ? (maximum - minimum) / maximum : 0;
+        }
+        return total / count;
     }
 }

@@ -36,7 +36,11 @@ export class AnimationFrameRenderer {
         height: number,
         private readonly settings: AnimationSettings,
     ) {
-        this.drawing = new DensityCanvas(source, width, height, settings);
+        this.drawing = new DensityCanvas(source, width, height, {
+            ...settings,
+            directOutput: settings.content === 'particles',
+            fitForTurns: true,
+        });
         if (settings.content === 'particles') {
             this.moving = new MovingParticles(
                 source,
@@ -63,6 +67,9 @@ export class AnimationFrameRenderer {
             await this.prepareWhole(onProgress);
         }
         throwIfCancelled(this.cancelled);
+        this.drawing.fitCameraToChunks(
+            this.moving ? this.moving.chunks() : this.wholeChunks,
+        );
         await this.renderFrame(0, undefined);
         this.prepared = true;
     }

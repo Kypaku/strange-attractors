@@ -15,8 +15,8 @@ interface EncoderCandidate {
 }
 
 const CANDIDATES: readonly EncoderCandidate[] = [
-    { codec: 'avc', fullCodecString: 'avc1.640034', extension: 'mp4' },
     { codec: 'vp9', fullCodecString: 'vp09.00.41.08', extension: 'webm' },
+    { codec: 'avc', fullCodecString: 'avc1.640034', extension: 'mp4' },
     { codec: 'av1', fullCodecString: 'av01.0.08M.08', extension: 'webm' },
 ];
 

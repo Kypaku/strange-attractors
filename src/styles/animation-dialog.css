@@ -46,7 +46,52 @@
     flex-wrap: wrap;
 }
 
+.animation-dialog__output {
+    min-width: 0;
+}
+
+@media (min-width: 900px) {
+    .animation-dialog {
+        width: min(900px, calc(100vw - 32px));
+    }
+
+    .animation-dialog__body {
+        display: grid;
+        grid-template-columns: minmax(280px, 320px) minmax(0, 1fr);
+        gap: 22px;
+        overflow: auto;
+    }
+
+    .animation-dialog__settings {
+        min-width: 0;
+    }
+
+    .animation-dialog__output {
+        align-self: start;
+    }
+
+    .animation-dialog .render-preview,
+    .animation-dialog .animation-result {
+        margin-top: 0;
+    }
+
+    .animation-dialog .render-preview canvas,
+    .animation-dialog .animation-result video {
+        max-height: 330px;
+    }
+}
+
+@media (max-width: 899px) {
+    .animation-dialog__output {
+        margin-top: 12px;
+    }
+}
+
 @media (max-height: 640px) {
+    .animation-dialog__body {
+        overflow-y: auto;
+    }
+
     .animation-result video {
         max-height: 180px;
     }

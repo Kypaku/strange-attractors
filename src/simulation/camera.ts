@@ -13,9 +13,29 @@ export class SimulationCamera {
     private readonly controls: OrbitControls;
     private autoRotate = false;
     private controlsActive = false;
+    private adjusted = false;
+    private readonly fittedCenter = new THREE.Vector3();
+    private fittedRadius = 0;
+    private fittedPoints = new Float64Array();
 
     get target(): THREE.Vector3 {
         return this.controls.target;
+    }
+
+    get fitCenter(): THREE.Vector3 {
+        return this.fittedCenter;
+    }
+
+    get fitRadius(): number {
+        return this.fittedRadius;
+    }
+
+    get fitPoints(): Float64Array {
+        return this.fittedPoints;
+    }
+
+    get wasAdjusted(): boolean {
+        return this.adjusted;
     }
 
     constructor(canvas: HTMLCanvasElement) {
@@ -125,6 +145,22 @@ export class SimulationCamera {
                     ? extraBounds.max.z
                     : extraBounds.min.z;
                 pointCount++;
+            }
+        }
+
+        if (!extraBounds && pointCount > 0) {
+            this.fittedPoints = points.slice(0, sampleCount * 3);
+            this.fittedCenter.copy(trajectoryBounds.getCenter(new THREE.Vector3()));
+            this.fittedRadius = 0;
+            for (let index = 0; index < sampleCount; index++) {
+                const offset = index * 3;
+                const dx = points[offset] - this.fittedCenter.x;
+                const dy = points[offset + 1] - this.fittedCenter.y;
+                const dz = points[offset + 2] - this.fittedCenter.z;
+                this.fittedRadius = Math.max(
+                    this.fittedRadius,
+                    Math.hypot(dx, dy, dz),
+                );
             }
         }
 
@@ -281,6 +317,7 @@ export class SimulationCamera {
         this.camera.far = Math.max(farthestDistance * 100, 1);
         this.camera.updateProjectionMatrix();
         this.controls.update();
+        this.adjusted = false;
         return trajectoryBounds;
     }
 
@@ -325,6 +362,7 @@ export class SimulationCamera {
 
     private readonly onControlsStart = (): void => {
         this.controlsActive = true;
+        this.adjusted = true;
     };
 
     private readonly onControlsEnd = (): void => {

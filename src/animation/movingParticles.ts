@@ -42,17 +42,10 @@ export class MovingParticles {
                     ? Math.min(settings.tail, snapshot.points.length / 3)
                     : 0;
                 if (snapshot && pointCount > 0) {
-                    const padding = settings.tail - pointCount;
                     const pointOffset = snapshot.points.length - pointCount * 3;
-                    for (let point = 0; point < padding; point++) {
-                        positions.set(snapshot.points.subarray(
-                            pointOffset,
-                            pointOffset + 3,
-                        ), point * 3);
-                    }
                     positions.set(
                         snapshot.points.subarray(pointOffset),
-                        padding * 3,
+                        0,
                     );
                 }
                 return {
@@ -61,8 +54,8 @@ export class MovingParticles {
                     positions,
                     ordered: new Float32Array(settings.tail * 3),
                     colors: new Float32Array(settings.tail * 3),
-                    cursor: 0,
-                    count: pointCount > 0 ? settings.tail : 0,
+                    cursor: pointCount % settings.tail,
+                    count: pointCount,
                 };
             },
         );

@@ -24,6 +24,10 @@ export interface StillCameraSnapshot {
     position: [number, number, number];
     target: [number, number, number];
     up: [number, number, number];
+    fittedCenter: [number, number, number];
+    fittedRadius: number;
+    fittedPoints: Float64Array;
+    adjusted: boolean;
 }
 
 export interface StillRenderSource {
