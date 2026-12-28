@@ -67,16 +67,20 @@
 }
 
 .equation-term {
+    position: relative;
     display: inline-flex;
+    flex: none;
     align-items: baseline;
     gap: 2px;
     min-width: 0;
+    max-width: 100%;
     white-space: nowrap;
 }
 
 .equation-term__sign,
 .equation-term__remove,
 .equation-add-term {
+    flex: none;
     border-color: transparent;
     background: transparent;
     color: #9aa5b8;
@@ -94,19 +98,40 @@
     margin-left: -10px;
 }
 
+.equation-number-shell {
+    position: relative;
+    display: inline-block;
+    min-width: 3.5ch;
+    max-width: 100%;
+}
+
+.equation-number-measure,
 .equation-number {
     box-sizing: border-box;
-    max-width: 100%;
-    min-width: 3.5ch;
     padding: 3px 5px;
     border: 1px solid #2a3245;
     border-radius: 5px;
-    outline: 0;
-    background: #0c111b;
-    color: #d7dce5;
     font: inherit;
     font-variant-numeric: tabular-nums;
     line-height: 1.25;
+}
+
+.equation-number-measure {
+    display: block;
+    width: max-content;
+    border-color: transparent;
+    visibility: hidden;
+    white-space: pre;
+}
+
+.equation-number {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    min-width: 0;
+    outline: 0;
+    background: #0c111b;
+    color: #d7dce5;
 }
 
 .equation-number:focus {
@@ -123,9 +148,13 @@
 }
 
 .equation-term__remove {
+    position: absolute;
+    right: 0;
+    z-index: 1;
     width: 20px;
     height: 24px;
     padding: 0;
+    background: #111722;
     opacity: 0;
     font-size: 17px;
 }
