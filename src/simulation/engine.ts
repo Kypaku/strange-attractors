@@ -141,6 +141,9 @@ export class AttractorSimulation {
         this.state.dimensions = key === 'custom'
             ? customDimensions(parameters)
             : ATTRACTORS[key].dimensions;
+        this.state.axes = this.state.axes.map((axis, index) =>
+            axis < this.state.dimensions ? axis : index,
+        ) as RenderAxes;
         this.state.parameters = { ...parameters };
         this.particles.setDimensions(this.state.dimensions, this.state.axes);
         this.rebuild(true);
@@ -211,7 +214,7 @@ export class AttractorSimulation {
             (pair) => [pair[0], pair[1]],
         );
         this.projections.setOptions(this.state.projections);
-        this.projections.reset(this.projectionOrigin);
+        this.projections.reset(this.projectionOrigin, this.projectionBounds);
         this.projections.render();
     }
 
@@ -245,7 +248,7 @@ export class AttractorSimulation {
             );
         }
         this.projectionBounds.copy(this.particles.getBounds());
-        this.projections.reset(this.projectionOrigin);
+        this.projections.reset(this.projectionOrigin, this.projectionBounds);
         this.projections.render();
     }
 
@@ -476,7 +479,7 @@ export class AttractorSimulation {
         if (this.state.view === '1d') {
             this.graphs.render();
         } else if (this.state.view === '2d') {
-            this.projections.render();
+            this.projections.render(this.particles.getBounds());
         } else {
             this.camera.update(controlElapsed);
             this.coordinateGrid.updateOrientation(

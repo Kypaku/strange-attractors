@@ -146,7 +146,7 @@ function pairLabel(pair: readonly [number, number]): string {
                 {{ pairLabel(pair) }}
             </label>
         </div>
-        <div v-if="dimensions > 2" class="projection-add">
+        <div v-if="dimensions > 3" class="projection-add">
             <select v-model.number="pairHorizontal" :aria-label="t('Horizontal axis')">
                 <option
                     v-for="coordinate in coordinates"

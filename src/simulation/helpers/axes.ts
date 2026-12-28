@@ -4,18 +4,24 @@ import type { Particle } from '../../render/particleBufferTypes';
 
 export type AxisName = [string, string, string];
 
+const COORDINATE_NAMES = ['x', 'y', 'z', 'w', 'v', 'u'];
+const SUBSCRIPTS = '₀₁₂₃₄₅₆₇₈₉';
+const EXTRA_COORDINATE_NAMES = new Map<number, string>();
+
 export function cloneAxes(axes: RenderAxes): RenderAxes {
     return [axes[0], axes[1], axes[2]];
 }
 
 export function coordinateLabel(index: number): string {
-    const names = ['x', 'y', 'z', 'w', 'v', 'u'];
-    if (index < names.length) return names[index];
-    const digits = '₀₁₂₃₄₅₆₇₈₉';
+    if (index < COORDINATE_NAMES.length) return COORDINATE_NAMES[index];
+    const cached = EXTRA_COORDINATE_NAMES.get(index);
+    if (cached) return cached;
     const subscript = String(index + 1).split('').map(
-        digit => digits[Number(digit)],
+        digit => SUBSCRIPTS[Number(digit)],
     ).join('');
-    return `x${subscript}`;
+    const label = `x${subscript}`;
+    EXTRA_COORDINATE_NAMES.set(index, label);
+    return label;
 }
 
 export function axisNames(axes: RenderAxes): AxisName {

@@ -103,5 +103,8 @@ export function rebuildSimulation(context: RebuildContext): void {
     }
     context.particles.rebuild(start);
     context.projectionBounds.copy(bounds);
-    context.projections.reset(context.projectionOrigin);
+    context.projections.reset(
+        context.projectionOrigin,
+        context.projectionBounds,
+    );
 }

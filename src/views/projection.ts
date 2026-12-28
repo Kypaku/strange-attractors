@@ -5,6 +5,12 @@ import { drawPlotGrid } from '../render/plotGrid';
 import type { ParticleBuffers } from '../simulation/particles';
 import { coordinateLabel } from '../simulation/helpers/axes';
 import { niceStep } from './scale';
+import {
+    createProjectionScale,
+    updateProjectionScale,
+    updateProjectionScaleFromParticles,
+    type ProjectionScale,
+} from './projectionScale';
 
 const FPS_RESERVE_HEIGHT = 28;
 const TILE_GAP = 8;
@@ -17,16 +23,6 @@ interface Tile {
     height: number;
 }
 
-interface Scale {
-    minimumX: number;
-    maximumX: number;
-    minimumY: number;
-    maximumY: number;
-    stepX: number;
-    stepY: number;
-    initialized: boolean;
-}
-
 interface ProjectionView {
     tile: Tile;
     plot: Tile;
@@ -36,28 +32,28 @@ interface ProjectionView {
     top: number;
 }
 
-function createScale(): Scale {
-    return {
-        minimumX: -1,
-        maximumX: 1,
-        minimumY: -1,
-        maximumY: 1,
-        stepX: 0.5,
-        stepY: 0.5,
-        initialized: false,
-    };
+interface ProjectionEntry {
+    pair: readonly [number, number];
+    scale: ProjectionScale;
+    view: ProjectionView;
+    camera: THREE.OrthographicCamera;
 }
 
-function pairKey(pair: [number, number]): string {
-    return `${pair[0]}:${pair[1]}`;
+function boundsValues(bounds: THREE.Box3): readonly number[] {
+    return [
+        bounds.min.x,
+        bounds.max.x,
+        bounds.min.y,
+        bounds.max.y,
+        bounds.min.z,
+        bounds.max.z,
+    ];
 }
 
 export class ProjectionGraphRenderer {
     private readonly canvas = document.createElement('canvas');
     private readonly context: CanvasRenderingContext2D;
-    private projections: VisibleProjections = [[0, 1], [0, 2], [1, 2]];
-    private readonly scales = new Map<string, Scale>();
-    private readonly views = new Map<string, ProjectionView>();
+    private entries: ProjectionEntry[] = [];
     private active = false;
     private width = 1;
     private height = 1;
@@ -66,8 +62,8 @@ export class ProjectionGraphRenderer {
 
     constructor(
         private readonly host: HTMLElement,
-        _renderer: THREE.WebGLRenderer,
-        _scene: THREE.Scene,
+        private readonly renderer: THREE.WebGLRenderer,
+        private readonly scene: THREE.Scene,
         private readonly particles: ParticleBuffers,
     ) {
         this.canvas.id = 'projection-graphs';
@@ -83,30 +79,38 @@ export class ProjectionGraphRenderer {
     }
 
     setOptions(value: VisibleProjections): void {
-        this.projections = value.map((pair) => [pair[0], pair[1]]);
-        this.scales.clear();
-        this.views.clear();
-        for (const pair of this.projections) {
-            const key = pairKey(pair);
-            this.scales.set(key, createScale());
-            this.views.set(key, this.createView());
-        }
+        this.entries = value.map((pair) => ({
+            pair: [pair[0], pair[1]],
+            scale: createProjectionScale(),
+            view: this.createView(),
+            camera: new THREE.OrthographicCamera(
+                -1,
+                1,
+                1,
+                -1,
+                0.01,
+                10000,
+            ),
+        }));
         this.rebuildLayout();
     }
 
     setActive(value: boolean): void {
         this.active = value;
-        if (value && !this.canvas.isConnected) {
-            this.host.appendChild(this.canvas);
-        } else if (!value) {
+        if (value) {
+            if (!this.canvas.isConnected) this.host.appendChild(this.canvas);
+        } else {
             this.canvas.remove();
+            this.renderer.setScissorTest(false);
+            this.renderer.setViewport(0, 0, this.width, this.height);
         }
     }
 
-    reset(origin: readonly number[]): void {
+    reset(origin: readonly number[], bounds?: THREE.Box3): void {
         this.origin = [...origin];
-        for (const scale of this.scales.values()) {
-            scale.initialized = false;
+        for (const entry of this.entries) entry.scale.initialized = false;
+        if (bounds && this.particles.getDimensions() === 3) {
+            this.updateScalesFromBounds(bounds);
         }
     }
 
@@ -122,10 +126,9 @@ export class ProjectionGraphRenderer {
         this.rebuildLayout();
     }
 
-    render(): void {
-        if (!this.active || this.projections.length === 0) {
-            return;
-        }
+    render(bounds = this.particles.getBounds()): void {
+        if (!this.active || this.entries.length === 0) return;
+        this.canvas.setAttribute('aria-label', t('Coordinate projections'));
         const context = this.context;
         context.setTransform(
             this.pixelRatio,
@@ -136,9 +139,14 @@ export class ProjectionGraphRenderer {
             0,
         );
         context.clearRect(0, 0, this.width, this.height);
-        for (const pair of this.projections) {
-            this.updateScale(pair);
-            this.drawProjection(pair);
+        this.renderer.setViewport(0, 0, this.width, this.height);
+        this.renderer.setScissor(0, 0, this.width, this.height);
+        this.renderer.setScissorTest(true);
+        this.renderer.clear();
+        if (this.particles.getDimensions() === 3) {
+            this.renderThreeDimensional(bounds);
+        } else {
+            this.renderHigherDimensional();
         }
     }
 
@@ -157,174 +165,259 @@ export class ProjectionGraphRenderer {
         };
     }
 
+    private renderThreeDimensional(bounds: THREE.Box3): void {
+        this.updateScalesFromBounds(bounds);
+        const autoClear = this.renderer.autoClear;
+        this.renderer.autoClear = false;
+        for (const entry of this.entries) {
+            const view = entry.view;
+            this.setupCamera(entry);
+            this.renderer.setViewport(
+                view.plot.left,
+                this.height - view.plot.top - view.plot.height,
+                view.plot.width,
+                view.plot.height,
+            );
+            this.renderer.setScissor(
+                view.plot.left,
+                this.height - view.plot.top - view.plot.height,
+                view.plot.width,
+                view.plot.height,
+            );
+            this.renderer.render(this.scene, entry.camera);
+            this.drawGrid(entry, false);
+        }
+        this.renderer.autoClear = autoClear;
+    }
+
+    private renderHigherDimensional(): void {
+        for (const entry of this.entries) {
+            this.updateScaleFromParticles(entry);
+            this.setupView(entry);
+            this.drawGrid(entry, true);
+            this.drawParticles(entry);
+        }
+    }
+
     private rebuildLayout(): void {
-        const count = this.projections.length;
-        if (count === 0) {
-            return;
-        }
+        const count = this.entries.length;
+        if (count === 0) return;
         const height = Math.max(MINIMUM_SIZE, this.height - FPS_RESERVE_HEIGHT);
-        const columns = Math.ceil(Math.sqrt(count * this.width / height));
-        const rows = Math.ceil(count / columns);
-        const tileWidth = (this.width - (columns - 1) * TILE_GAP) / columns;
-        const tileHeight = (height - (rows - 1) * TILE_GAP) / rows;
-        for (let index = 0; index < count; index++) {
-            const row = Math.floor(index / columns);
-            const column = index % columns;
-            const view = this.views.get(pairKey(this.projections[index]));
-            if (!view) {
-                continue;
-            }
-            view.tile.left = column * (tileWidth + TILE_GAP);
-            view.tile.top = row * (tileHeight + TILE_GAP);
-            view.tile.width = tileWidth;
-            view.tile.height = tileHeight;
+        let chosenRows = 1;
+        let chosenColumns = 1;
+        let score = -1;
+        const maximumRows = count === 3 ? 2 : Math.ceil(Math.sqrt(count));
+        for (let rows = 1; rows <= maximumRows; rows++) {
+            const columns = Math.ceil(count / rows);
+            const tileWidth = (this.width - (columns - 1) * TILE_GAP) / columns;
+            const tileHeight = (height - (rows - 1) * TILE_GAP) / rows;
+            if (tileWidth <= 0 || tileHeight <= 0) continue;
             const compact = tileWidth < 240;
-            const left = compact ? 38 : 62;
-            const right = compact ? 6 : 12;
-            const top = compact ? 20 : 24;
-            const bottom = compact ? 34 : 40;
-            view.plot.left = view.tile.left + left;
-            view.plot.top = view.tile.top + top;
-            view.plot.width = Math.max(1, tileWidth - left - right);
-            view.plot.height = Math.max(1, tileHeight - top - bottom);
-        }
-    }
-
-    private updateScale(pair: [number, number]): void {
-        const scale = this.scales.get(pairKey(pair));
-        if (!scale) {
-            return;
-        }
-        let minimumX = Infinity;
-        let maximumX = -Infinity;
-        let minimumY = Infinity;
-        let maximumY = -Infinity;
-        const dimensions = this.particles.getDimensions();
-        for (let particle = 0; particle < this.particles.getActiveCount(); particle++) {
-            const values = this.particles.getPosition(particle);
-            const count = this.particles.getTailCount(particle);
-            for (let point = 0; point < count; point++) {
-                const offset = point * dimensions;
-                const x = values[offset + pair[0]] - (this.origin[pair[0]] ?? 0);
-                const y = values[offset + pair[1]] - (this.origin[pair[1]] ?? 0);
-                minimumX = Math.min(minimumX, x);
-                maximumX = Math.max(maximumX, x);
-                minimumY = Math.min(minimumY, y);
-                maximumY = Math.max(maximumY, y);
+            const plotWidth = Math.max(1, tileWidth - (compact ? 44 : 72));
+            const plotHeight = Math.max(1, tileHeight - (compact ? 46 : 58));
+            const candidateScore = Math.min(plotWidth, plotHeight) ** 2;
+            if (candidateScore > score) {
+                score = candidateScore;
+                chosenRows = rows;
+                chosenColumns = columns;
             }
         }
-        if (!Number.isFinite(minimumX)) {
-            return;
+        const tileWidth = (
+            this.width - (chosenColumns - 1) * TILE_GAP
+        ) / chosenColumns;
+        const tileHeight = (
+            height - (chosenRows - 1) * TILE_GAP
+        ) / chosenRows;
+        let index = 0;
+        for (let row = 0; row < chosenRows && index < count; row++) {
+            const rowCount = Math.min(chosenColumns, count - index);
+            const rowOffset = (
+                this.width - rowCount * tileWidth - (rowCount - 1) * TILE_GAP
+            ) / 2;
+            for (let column = 0; column < rowCount; column++) {
+                const view = this.entries[index].view;
+                view.tile.left = rowOffset + column * (tileWidth + TILE_GAP);
+                view.tile.top = row * (tileHeight + TILE_GAP);
+                view.tile.width = tileWidth;
+                view.tile.height = tileHeight;
+                this.updatePlot(view);
+                index++;
+            }
         }
-        const paddingX = Math.max(
-            1e-6,
-            (maximumX - minimumX) * 0.12,
-            Math.max(Math.abs(minimumX), Math.abs(maximumX)) * 1e-6,
-        );
-        const paddingY = Math.max(
-            1e-6,
-            (maximumY - minimumY) * 0.12,
-            Math.max(Math.abs(minimumY), Math.abs(maximumY)) * 1e-6,
-        );
-        scale.stepX = niceStep(maximumX - minimumX + paddingX * 2, 5);
-        scale.stepY = niceStep(maximumY - minimumY + paddingY * 2, 5);
-        scale.minimumX = Math.min(
-            scale.initialized ? scale.minimumX : Infinity,
-            Math.floor((minimumX - paddingX) / scale.stepX) * scale.stepX,
-        );
-        scale.maximumX = Math.max(
-            scale.initialized ? scale.maximumX : -Infinity,
-            Math.ceil((maximumX + paddingX) / scale.stepX) * scale.stepX,
-        );
-        scale.minimumY = Math.min(
-            scale.initialized ? scale.minimumY : Infinity,
-            Math.floor((minimumY - paddingY) / scale.stepY) * scale.stepY,
-        );
-        scale.maximumY = Math.max(
-            scale.initialized ? scale.maximumY : -Infinity,
-            Math.ceil((maximumY + paddingY) / scale.stepY) * scale.stepY,
-        );
-        scale.initialized = true;
     }
 
-    private drawProjection(pair: [number, number]): void {
-        const key = pairKey(pair);
-        const scale = this.scales.get(key);
-        const view = this.views.get(key);
-        if (!scale?.initialized || !view) {
-            return;
+    private updatePlot(view: ProjectionView): void {
+        const compact = view.tile.width < 240;
+        const left = compact ? 38 : 62;
+        const right = compact ? 6 : 12;
+        const top = compact ? 20 : 24;
+        const bottom = compact ? 34 : 40;
+        view.plot.left = view.tile.left + left;
+        view.plot.top = view.tile.top + top;
+        view.plot.width = Math.max(1, view.tile.width - left - right);
+        view.plot.height = Math.max(1, view.tile.height - top - bottom);
+    }
+
+    private updateScalesFromBounds(bounds: THREE.Box3): void {
+        if (bounds.isEmpty()) return;
+        const values = boundsValues(bounds);
+        for (const entry of this.entries) {
+            const pair = entry.pair;
+            const horizontal = pair[0] * 2;
+            const vertical = pair[1] * 2;
+            updateProjectionScale(
+                entry.scale,
+                values[horizontal],
+                values[horizontal + 1],
+                values[vertical],
+                values[vertical + 1],
+            );
         }
-        const horizontalLabel = coordinateLabel(pair[0]);
-        const verticalLabel = coordinateLabel(pair[1]);
-        const halfX = (scale.maximumX - scale.minimumX) / 2;
-        const halfY = (scale.maximumY - scale.minimumY) / 2;
+    }
+
+    private updateScaleFromParticles(entry: ProjectionEntry): void {
+        updateProjectionScaleFromParticles(
+            entry.scale,
+            entry.pair,
+            this.particles,
+            this.origin,
+        );
+    }
+
+    private setupCamera(entry: ProjectionEntry): void {
+        const { pair, scale, view, camera } = entry;
+        if (!scale.initialized) return;
+        const centerX = (scale.horizontalMinimum + scale.horizontalMaximum) / 2;
+        const centerY = (scale.verticalMinimum + scale.verticalMaximum) / 2;
+        this.setupView(entry);
+        camera.left = view.left - centerX;
+        camera.right = view.right - centerX;
+        camera.bottom = view.bottom - centerY;
+        camera.top = view.top - centerY;
+        camera.updateProjectionMatrix();
+        const extent = Math.max(
+            view.right - view.left,
+            view.top - view.bottom,
+        ) * 4 + 100;
+        const center = [0, 0, 0];
+        center[pair[0]] = centerX;
+        center[pair[1]] = centerY;
+        const omitted = 3 - pair[0] - pair[1];
+        camera.up.set(0, 0, 0);
+        camera.up.setComponent(pair[1], 1);
+        if (omitted === 2) {
+            camera.position.set(centerX, centerY, extent);
+        } else if (omitted === 1) {
+            camera.position.set(centerX, -extent, centerY);
+        } else {
+            camera.position.set(extent, centerX, centerY);
+        }
+        camera.lookAt(center[0], center[1], center[2]);
+        camera.near = 0.01;
+        camera.far = extent * 4;
+        camera.updateProjectionMatrix();
+    }
+
+    private setupView(entry: ProjectionEntry): void {
+        const { scale, view } = entry;
+        if (!scale.initialized) return;
+        const centerX = (scale.horizontalMinimum + scale.horizontalMaximum) / 2;
+        const centerY = (scale.verticalMinimum + scale.verticalMaximum) / 2;
+        const halfDataX = (scale.horizontalMaximum - scale.horizontalMinimum) / 2;
+        const halfDataY = (scale.verticalMaximum - scale.verticalMinimum) / 2;
         const aspect = view.plot.width / view.plot.height;
-        const finalHalfY = Math.max(halfY, halfX / aspect, 1e-6);
-        const finalHalfX = finalHalfY * aspect;
-        const centerX = (scale.minimumX + scale.maximumX) / 2;
-        const centerY = (scale.minimumY + scale.maximumY) / 2;
-        view.left = centerX - finalHalfX;
-        view.right = centerX + finalHalfX;
-        view.bottom = centerY - finalHalfY;
-        view.top = centerY + finalHalfY;
-        const plot = view.plot;
+        const halfY = Math.max(halfDataY, halfDataX / aspect, 1e-6);
+        const halfX = halfY * aspect;
+        view.left = centerX - halfX;
+        view.right = centerX + halfX;
+        view.bottom = centerY - halfY;
+        view.top = centerY + halfY;
+    }
+
+    private drawGrid(
+        entry: ProjectionEntry,
+        shownRangeSteps: boolean,
+    ): void {
+        const { pair, scale, view } = entry;
+        if (!scale.initialized) return;
+        const horizontalStep = shownRangeSteps
+            ? niceStep(view.right - view.left, 10)
+            : scale.horizontalStep;
+        const verticalStep = shownRangeSteps
+            ? niceStep(view.top - view.bottom, 10)
+            : scale.verticalStep;
         drawPlotGrid(this.context, {
-            left: plot.left,
-            top: plot.top,
-            width: plot.width,
-            height: plot.height,
+            left: view.plot.left,
+            top: view.plot.top,
+            width: view.plot.width,
+            height: view.plot.height,
             horizontal: {
                 minimum: view.left,
                 maximum: view.right,
-                step: scale.stepX,
+                step: horizontalStep,
                 origin: this.origin[pair[0]] ?? 0,
-                label: horizontalLabel,
+                label: coordinateLabel(pair[0]),
             },
             vertical: {
                 minimum: view.bottom,
                 maximum: view.top,
-                step: scale.stepY,
+                step: verticalStep,
                 origin: this.origin[pair[1]] ?? 0,
-                label: verticalLabel,
+                label: coordinateLabel(pair[1]),
             },
             compact: view.tile.width < 240,
-            horizontalTitle: horizontalLabel,
-            verticalTitle: verticalLabel,
+            horizontalTitle: coordinateLabel(pair[0]),
+            verticalTitle: coordinateLabel(pair[1]),
             verticalTitleLeft: view.tile.left + (view.tile.width < 240 ? 5 : 12),
         });
+    }
+
+    private drawParticles(entry: ProjectionEntry): void {
+        const { pair, view } = entry;
         const dimensions = this.particles.getDimensions();
-        this.context.save();
-        this.context.beginPath();
-        this.context.rect(plot.left, plot.top, plot.width, plot.height);
-        this.context.clip();
+        const originX = this.origin[pair[0]] ?? 0;
+        const originY = this.origin[pair[1]] ?? 0;
+        const plot = view.plot;
+        const context = this.context;
+        context.save();
+        context.beginPath();
+        context.rect(plot.left, plot.top, plot.width, plot.height);
+        context.clip();
+        context.globalCompositeOperation = 'lighter';
         for (let particle = 0; particle < this.particles.getActiveCount(); particle++) {
             const values = this.particles.getPosition(particle);
             const count = this.particles.getTailCount(particle);
-            this.context.strokeStyle = this.particles.getGraphColor(particle);
-            this.context.lineWidth = 1;
-            this.context.beginPath();
+            context.strokeStyle = this.particles.getGraphColor(particle);
+            context.fillStyle = context.strokeStyle;
+            context.lineWidth = 1;
+            context.beginPath();
             for (let point = 0; point < count; point++) {
                 const offset = point * dimensions;
                 const x = plot.left
-                    + (values[offset + pair[0]]
-                        - (this.origin[pair[0]] ?? 0)
-                        - view.left)
+                    + (values[offset + pair[0]] - originX - view.left)
                         / (view.right - view.left)
                         * plot.width;
                 const y = plot.top + plot.height
-                    - (values[offset + pair[1]]
-                        - (this.origin[pair[1]] ?? 0)
-                        - view.bottom)
+                    - (values[offset + pair[1]] - originY - view.bottom)
                         / (view.top - view.bottom)
                         * plot.height;
-                if (point === 0) {
-                    this.context.moveTo(x, y);
-                } else {
-                    this.context.lineTo(x, y);
-                }
+                if (point === 0) context.moveTo(x, y);
+                else context.lineTo(x, y);
             }
-            this.context.stroke();
+            context.stroke();
+            if (count > 0) {
+                const offset = (count - 1) * dimensions;
+                const x = plot.left
+                    + (values[offset + pair[0]] - originX - view.left)
+                        / (view.right - view.left)
+                        * plot.width;
+                const y = plot.top + plot.height
+                    - (values[offset + pair[1]] - originY - view.bottom)
+                        / (view.top - view.bottom)
+                        * plot.height;
+                context.fillRect(x - 3, y - 3, 6, 6);
+            }
         }
-        this.context.restore();
+        context.restore();
     }
 }

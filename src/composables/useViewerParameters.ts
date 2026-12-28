@@ -99,10 +99,18 @@ export function useViewerParameters(options: ViewerParameterOptions) {
 
     function updateAttractor(value: AttractorKey): void {
         refs.attractor.value = value;
+        if (value !== 'custom') {
+            refs.projections.value = [[0, 1], [0, 2], [1, 2]];
+            refs.graphs.value = [0, 1, 2];
+            refs.renderAxes.value = [0, 1, 2];
+        }
         options.simulation()?.setAttractor(
             value,
             refs.attractorParameters[value],
         );
+        options.simulation()?.setProjections(refs.projections.value);
+        options.simulation()?.setGraphs(refs.graphs.value);
+        options.simulation()?.setAxes(refs.renderAxes.value);
         options.persist();
     }
 
