@@ -2,11 +2,113 @@
 <html lang="en">
     <head>
         <meta charset="UTF-8">
+        <link rel="icon" type="image/svg+xml" href="./favicon.svg">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Strange Attractors</title>
+        <title>Strange Attractors – 3D Chaos Simulator in the Browser</title>
+        <meta
+            name="description"
+            content="Explore colourful 3D strange attractors in real time, edit parameters and polynomial equations, inspect projections and time graphs, and render high-resolution PNG images."
+        >
+        <meta
+            name="keywords"
+            content="strange attractors, chaos theory, Lorenz attractor, 3D simulation, RK4, three.js, custom differential equations"
+        >
+        <meta name="author" content="Kypaku">
+        <meta name="robots" content="index, follow">
+        <link rel="canonical" href="https://kypaku.github.io/pages/sa2027/">
+
+        <meta property="og:type" content="website">
+        <meta property="og:site_name" content="SA2027">
+        <meta
+            property="og:title"
+            content="Strange Attractors – 3D Chaos Simulator in the Browser"
+        >
+        <meta
+            property="og:description"
+            content="Explore colourful 3D strange attractors in real time, edit parameters and polynomial equations, and render high-resolution PNG images."
+        >
+        <meta property="og:url" content="https://kypaku.github.io/pages/sa2027/">
+        <meta property="og:locale" content="en_US">
+        <meta
+            property="og:image"
+            content="https://kypaku.github.io/pages/sa2027/screen1.jpg"
+        >
+        <meta property="og:image:type" content="image/jpeg">
+        <meta property="og:image:width" content="1280">
+        <meta property="og:image:height" content="640">
+        <meta
+            property="og:image:alt"
+            content="A dense, multicoloured three-dimensional Lorenz attractor on a dark background"
+        >
+        <meta name="twitter:card" content="summary_large_image">
+        <meta
+            name="twitter:title"
+            content="Strange Attractors – 3D Chaos Simulator in the Browser"
+        >
+        <meta
+            name="twitter:description"
+            content="Explore colourful 3D strange attractors in real time and render high-resolution PNG images."
+        >
+        <meta
+            name="twitter:image"
+            content="https://kypaku.github.io/pages/sa2027/screen1.jpg"
+        >
+        <meta
+            name="twitter:image:alt"
+            content="A dense, multicoloured three-dimensional Lorenz attractor on a dark background"
+        >
+        <script type="application/ld+json">
+            {
+                "@context": "https://schema.org",
+                "@type": "WebApplication",
+                "name": "SA2027: Strange Attractors Explorer",
+                "url": "https://kypaku.github.io/pages/sa2027/",
+                "applicationCategory": "EducationalApplication",
+                "operatingSystem": "Any (modern web browser)",
+                "browserRequirements": "Requires JavaScript and WebGL",
+                "softwareVersion": "__APP_VERSION__",
+                "inLanguage": ["en", "ru"],
+                "description": "Interactive browser viewer for Lorenz, Rössler, Aizawa, Thomas, Halvorsen and custom polynomial strange attractors, with 3D, 2D and 1D views and off-screen PNG rendering.",
+                "featureList": [
+                    "Five built-in attractors and an editable cubic polynomial system",
+                    "Animated trajectories, point or line display, coordinate grid and camera controls",
+                    "2D projections and 1D coordinate-versus-time graphs",
+                    "Built-in and custom palettes, parameter import/export and local persistence",
+                    "Off-screen PNG rendering at preset or custom resolutions"
+                ],
+                "screenshot": "https://kypaku.github.io/pages/sa2027/screen1.jpg",
+                "image": "https://kypaku.github.io/pages/sa2027/screen1.jpg",
+                "license": "https://github.com/Kypaku/strange-attractors/blob/main/LICENSE",
+                "sameAs": "https://github.com/Kypaku/strange-attractors",
+                "author": {
+                    "@type": "Person",
+                    "name": "Kypaku",
+                    "url": "https://github.com/Kypaku"
+                },
+                "isAccessibleForFree": true,
+                "offers": {
+                    "@type": "Offer",
+                    "price": "0",
+                    "priceCurrency": "USD"
+                }
+            }
+        </script>
     </head>
     <body>
-        <div id="app"></div>
+        <div id="app">
+            <noscript>
+                <h1>Strange Attractors – 3D Chaos Simulator in the Browser</h1>
+                <p>
+                    SA2027 is an interactive WebGL viewer for strange attractors.
+                    JavaScript is required to run the simulation.
+                </p>
+            </noscript>
+        </div>
         <script type="module" src="/src/main.ts"></script>
+        <script>
+            document.addEventListener('DOMContentLoaded', () => {
+                document.title = 'Strange Attractors – 3D Chaos Simulator in the Browser';
+            });
+        </script>
     </body>
 </html>

@@ -10,17 +10,22 @@ const EXCLUDED_DIRECTORIES = new Set([
     'dist',
     'node_modules',
 ]);
-const EXCEPTIONS = new Set([
-    // Сейчас исключений нет: все папки соответствуют лимиту.
+const ROOT_EXCEPTIONS = new Set([
+    // GitHub требует эти файлы именно в корне репозитория.
+    'README.md',
+    'LICENSE',
+    'CITATION.cff',
 ]);
 
 async function checkDirectory(directory) {
     const entries = await readdir(directory, { withFileTypes: true });
-    const fileCount = entries.filter(entry =>
-        entry.isFile() && !EXCLUDED_DIRECTORIES.has(entry.name),
-    ).length;
     const relativePath = relative(PROJECT_DIRECTORY, directory) || '.';
-    const oversized = !EXCEPTIONS.has(relativePath) && fileCount > MAX_FILES;
+    const fileCount = entries.filter(entry =>
+        entry.isFile()
+        && !EXCLUDED_DIRECTORIES.has(entry.name)
+        && !(relativePath === '.' && ROOT_EXCEPTIONS.has(entry.name)),
+    ).length;
+    const oversized = fileCount > MAX_FILES;
     if (oversized) {
         process.stderr.write(
             `${relativePath}: folder has ${fileCount} files, maximum is ${MAX_FILES}\n`,

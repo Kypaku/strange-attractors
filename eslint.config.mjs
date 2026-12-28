@@ -34,6 +34,18 @@ export default tseslint.config(
         },
     },
     {
+        files: ['scripts/**/*.mjs', 'tests/**/*.mjs', 'vite.config.ts'],
+        languageOptions: {
+            globals: {
+                Buffer: 'readonly',
+                URL: 'readonly',
+                console: 'readonly',
+                fetch: 'readonly',
+                setTimeout: 'readonly',
+            },
+        },
+    },
+    {
         files: ['**/*.vue'],
         languageOptions: {
             parserOptions: {

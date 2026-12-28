@@ -1,0 +1,134 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Lint, test, build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  release-build:
+    name: Release build (dist artifact)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sa2027-dist-${{ github.ref_name }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 90
+
+  # Токен сайта используется только для checkout и последнего push.
+  deploy-site:
+    name: Deploy site (kypaku.github.io/pages/sa2027)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    concurrency:
+      group: deploy-site
+      cancel-in-progress: false
+    env:
+      HAS_SITE_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN != '' }}
+      SITE_REPO: Kypaku/kypaku.github.io
+      SITE_BRANCH: main
+      SITE_FOLDER: pages/sa2027
+    steps:
+      - name: Skip without SITE_DEPLOY_TOKEN
+        if: env.HAS_SITE_TOKEN != 'true'
+        run: |
+          echo "::notice title=Site deploy skipped::Secret SITE_DEPLOY_TOKEN is not set, so the site was not published. See docs/RELEASE.md."
+
+      - uses: actions/checkout@v7
+        if: env.HAS_SITE_TOKEN == 'true'
+        with:
+          path: sa2027
+          persist-credentials: false
+
+      - name: Check out the site repo
+        if: env.HAS_SITE_TOKEN == 'true'
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ env.SITE_REPO }}
+          ref: ${{ env.SITE_BRANCH }}
+          token: ${{ secrets.SITE_DEPLOY_TOKEN }}
+          path: site
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        if: env.HAS_SITE_TOKEN == 'true'
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: sa2027/package-lock.json
+
+      - name: npm ci
+        if: env.HAS_SITE_TOKEN == 'true'
+        working-directory: sa2027
+        run: npm ci
+
+      - name: Build and sync dist/ into the site folder
+        if: env.HAS_SITE_TOKEN == 'true'
+        working-directory: sa2027
+        run: node scripts/release/release.mjs --target "$GITHUB_WORKSPACE/site/$SITE_FOLDER"
+
+      - name: Commit and push the site
+        if: env.HAS_SITE_TOKEN == 'true'
+        working-directory: site
+        env:
+          TAG: ${{ github.ref_name }}
+          SITE_TOKEN: ${{ secrets.SITE_DEPLOY_TOKEN }}
+        run: |
+          git add -A -- "$SITE_FOLDER"
+          if git diff --cached --quiet; then
+            echo "::notice title=Site unchanged::$SITE_FOLDER already matches $TAG."
+            exit 0
+          fi
+          outside="$(git status --porcelain | grep -v " $SITE_FOLDER/" || true)"
+          if [ -n "$outside" ]; then
+            echo "::error::Changes outside $SITE_FOLDER in the site repo, not pushing:"
+            echo "$outside"
+            exit 1
+          fi
+          git status --short
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "sa2027: publish build $TAG $(date -u '+%Y-%m-%d %H:%M') UTC"
+          auth="$(printf 'x-access-token:%s' "$SITE_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "HEAD:$SITE_BRANCH"
+          echo "::notice title=Site published::$TAG pushed to $SITE_REPO ($SITE_BRANCH)."

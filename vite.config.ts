@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 import vue from '@vitejs/plugin-vue';
+import { publicationMetadata } from './scripts/vite/publication.mjs';
 
 export default defineConfig({
-    plugins: [vue()],
+    base: './',
+    plugins: [publicationMetadata(), vue()],
 });
