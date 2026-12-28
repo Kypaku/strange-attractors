@@ -10,6 +10,8 @@ const EXCLUDED_DIRECTORIES = new Set([
     'dist',
     'node_modules',
 ]);
+// package-lock.json генерируется npm и не проверяется по числу строк.
+const EXCLUDED_FILES = new Set(['package-lock.json']);
 const TEXT_EXTENSIONS = new Set([
     '.cff',
     '.css',
@@ -38,6 +40,7 @@ async function checkedFiles(directory) {
             files.push(...await checkedFiles(path));
         } else if (
             entry.isFile()
+            && !EXCLUDED_FILES.has(entry.name)
             && (
                 TEXT_EXTENSIONS.has(extname(entry.name))
                 || extname(entry.name) === ''

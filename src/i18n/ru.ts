@@ -1,5 +1,7 @@
 const ru: Record<string, string> = {
     'Strange Attractors': 'Странные аттракторы',
+    'Strange Attractors – 3D Chaos Simulator in the Browser':
+        'Странные аттракторы – 3D-симулятор хаоса в браузере',
     'Interactive visualization · fourth-order Runge–Kutta method':
         'интерактивная визуализация · метод Рунге–Кутты 4-го порядка',
     'System': 'Система',

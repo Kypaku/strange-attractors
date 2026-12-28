@@ -1,13 +1,16 @@
 // Проверки преобразования CITATION.cff в безопасные метаданные Zenodo.
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import process from 'node:process';
 import { describe, it } from 'node:test';
 import {
     clearDraft,
     conceptId,
     isDraft,
     parseCitation,
+    sourceArchive,
     zenodoMetadata,
 } from '../scripts/release/zenodo.mjs';
 
@@ -97,5 +100,35 @@ describe('Zenodo drafts', () => {
             /published record/,
         );
         assert.equal(calls.length, 2);
+    });
+});
+
+describe('Zenodo release prerequisites', () => {
+    const missingVersion = '999.999.999-missing-tag';
+
+    it('previews metadata but reports a missing tag in dry-run mode', () => {
+        const result = spawnSync(
+            process.execPath,
+            [
+                'scripts/release/zenodo.mjs',
+                '--dry-run',
+                '--version',
+                missingVersion,
+            ],
+            { cwd: process.cwd(), encoding: 'utf8' },
+        );
+        assert.equal(result.status, 0, result.stderr);
+        assert.match(result.stdout, /"version": "999\.999\.999-missing-tag"/);
+        assert.match(
+            result.stdout,
+            /tag v999\.999\.999-missing-tag is still missing/,
+        );
+    });
+
+    it('requires the tag before creating a source archive', () => {
+        assert.throws(
+            () => sourceArchive(missingVersion),
+            /Command failed/,
+        );
     });
 });

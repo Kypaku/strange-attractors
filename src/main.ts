@@ -13,7 +13,9 @@ import './styles/render-dialog.css';
 
 watchEffect(() => {
     document.documentElement.lang = locale.value;
-    document.title = t('Strange Attractors');
+    document.title = t(
+        'Strange Attractors – 3D Chaos Simulator in the Browser',
+    );
 });
 
 createApp(App).mount('#app');

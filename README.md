@@ -2,7 +2,7 @@
 
 [Open SA2027 in the browser](https://kypaku.github.io/pages/sa2027/)
 
-![A colourful three-dimensional Lorenz attractor rendered by SA2027](https://kypaku.github.io/pages/sa2027/screen1.jpg)
+![A colourful three-dimensional Lorenz attractor rendered by SA2027](public/screen1.jpg)
 
 SA2027 is a Vue 3, TypeScript, and three.js viewer for deterministic chaotic
 systems. It runs entirely in the browser: no account, backend, or downloaded
@@ -38,22 +38,25 @@ The Vite base is relative, so the build also runs from a nested folder.
 
 Every trajectory advances with the classical fourth-order Runge-Kutta method
 (RK4). The default step is `dt = 0.005`; the controls allow a different positive
-step. Built-in systems start at the point declared by their attractor
-definition. Additional particles start at small, deterministic offsets
-(`0.004 * index` on the three axes, scaled by `0.8`, `1`, and `0.6`).
+step. Systems start at the point declared by their attractor definition.
+Additional particles use deterministic offsets: `0.8 * index * 0.004`,
+`index * 0.004`, and `0.6 * index * 0.004`.
 
-The live 3D tail is a `Float32Array`, which limits those coordinates to
-single-precision values. Coordinate graph data and simulation time are kept in
-`Float64Array` buffers. Still renders discard 2,000 transient integration steps
-before collecting the requested points, and use the app's selected RK4 state,
-parameters, step, camera, and palette.
+Live 3D positions, particle heads, colours, and tail gradients use
+`Float32Array` buffers. Coordinate graph data and simulation time use
+`Float64Array` buffers. Still-render point, colour, and head buffers are also
+32-bit; each particle discards 2,000 transient integration steps before its
+requested points are collected. A still render uses the selected system's start
+point, parameters, step, camera, and palette.
 
 ## Browser storage
 
 The app stores current viewer parameters, application settings, custom
 palettes, and the last still-render settings in `localStorage`. Parameter files
-can also be saved and loaded explicitly as JSON. No telemetry or server-side
-storage is used.
+can also be saved and loaded explicitly as JSON. Parameters and palettes stay
+in the browser; there is no server-side storage. The published page counts
+visits with Yandex Metrika through a site-only snippet added by the release
+script; a local copy has no visit counter.
 
 ## Citation
 
@@ -62,6 +65,6 @@ into the production build.
 
 ## Licence
 
-SA2027 is MIT licensed; see [LICENSE](LICENSE). The published bundle includes
-the full licences for three.js, Vue, and Vue's runtime packages in
-[`THIRD-PARTY-LICENSES.txt`](https://kypaku.github.io/pages/sa2027/THIRD-PARTY-LICENSES.txt).
+SA2027 is MIT licensed; see [LICENSE](LICENSE). The build creates
+`THIRD-PARTY-LICENSES.txt` in the production output with the full licences for
+three.js, Vue, and Vue's runtime packages.

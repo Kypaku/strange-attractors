@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Создаёт черновик версии в Zenodo; публикация возможна только с --publish.
 
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -205,7 +205,19 @@ export async function clearDraft(api, draft) {
     }
 }
 
-function sourceArchive(version) {
+function hasTag(version) {
+    const result = spawnSync(
+        'git',
+        ['rev-parse', '--verify', `v${version}^{tag}`],
+        { cwd: root, stdio: 'ignore' },
+    );
+    if (result.error) {
+        throw result.error;
+    }
+    return result.status === 0;
+}
+
+export function sourceArchive(version) {
     const tag = `v${version}`;
     execFileSync('git', ['rev-parse', '--verify', `${tag}^{tag}`], {
         cwd: root,
@@ -245,20 +257,34 @@ async function main() {
         fs.readFileSync(path.join(root, 'CITATION.cff'), 'utf8'),
     );
     const version = options.version || citation.version;
+    const tagged = hasTag(version);
     const date = version === citation.version && citation['date-released']
         ? citation['date-released']
-        : tagDate(version);
+        : tagged
+            ? tagDate(version)
+            : options.dryRun && citation['date-released']
+                ? citation['date-released']
+                : tagDate(version);
     const metadata = zenodoMetadata(citation, version, date);
-    const archive = sourceArchive(version);
     const concept = conceptId(citation);
+    if (options.dryRun) {
+        console.log(
+            `version ${version}, strange-attractors-v${version}.zip, `
+            + `concept ${concept || 'new'}`,
+        );
+        console.log(JSON.stringify(metadata, null, 2));
+        if (!tagged) {
+            console.log(
+                `tag v${version} is still missing; the source archive was not created`,
+            );
+        }
+        return;
+    }
+    const archive = sourceArchive(version);
     console.log(
         `version ${version}, ${archive.name} `
         + `(${archive.data.length} bytes), concept ${concept || 'new'}`,
     );
-    if (options.dryRun) {
-        console.log(JSON.stringify(metadata, null, 2));
-        return;
-    }
     const base = options.sandbox
         ? 'https://sandbox.zenodo.org/api'
         : 'https://zenodo.org/api';
