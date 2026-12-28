@@ -2,9 +2,6 @@ import * as THREE from 'three';
 import type { AttractorParameters, Derivative } from '../attractors/definitions';
 import {
     copyState,
-    isStateRenderable,
-    isStateValid,
-    rk4,
 } from '../attractors/integration';
 import { paletteColor } from '../palettes/catalog';
 import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
@@ -29,6 +26,7 @@ import {
     createHeadBuffers,
     createParticle,
 } from './helpers/particleStorage';
+import { advanceParticles } from './helpers/particleAdvance';
 
 const INITIAL_PARTICLE_CAPACITY = 20;
 const INITIAL_TAIL_CAPACITY = 4000;
@@ -264,63 +262,21 @@ export class ParticleBuffers {
         dt: number,
         startTime: number,
     ): boolean {
-        const storedSteps = Math.min(steps, this.tail);
-        const firstStoredStep = steps - storedSteps;
-        let runaway = false;
-        for (let index = 0; index < this.count; index++) {
-            const particle = this.particles[index];
-            let count = particle.count;
-            const excess = count + storedSteps - this.tail;
-            if (excess > 0) {
-                particle.position.copyWithin(0, excess * 3, count * 3);
-                particle.graphPosition.copyWithin(
-                    0,
-                    excess * this.dimensions,
-                    count * this.dimensions,
-                );
-                particle.time.copyWithin(0, excess, count);
-                count -= excess;
-            }
-            for (let substep = 0; substep < steps; substep++) {
-                rk4(particle.state, derivative, parameters, dt);
-                if (!isStateValid(particle.state)
-                    || !isStateRenderable(
-                        particle.state,
-                        this.renderOrigin,
-                    )
-                ) {
-                    runaway = true;
-                    copyState(particle.state, particle.start);
-                    count = 0;
-                }
-                if (substep < firstStoredStep) {
-                    continue;
-                }
-                const offset = count * 3;
-                projectState(
-                    particle.state,
-                    this.axes,
-                    this.renderOrigin,
-                    particle.position,
-                    offset,
-                );
-                particle.graphPosition.set(
-                    particle.state,
-                    count * this.dimensions,
-                );
-                particle.time[count] = startTime + (substep + 1) * dt;
-                this.bounds.expand(
-                    particle.state,
-                    this.renderOrigin,
-                    this.axes,
-                );
-                count++;
-            }
-            particle.count = count;
-            particle.geometry.setDrawRange(0, count);
-            particle.positionAttribute.needsUpdate = true;
-            this.copyHeadState(index, particle);
-        }
+        const runaway = advanceParticles({
+            particles: this.particles,
+            count: this.count,
+            tail: this.tail,
+            dimensions: this.dimensions,
+            axes: this.axes,
+            origin: this.renderOrigin,
+            bounds: this.bounds,
+            headPosition: this.headPosition,
+            steps,
+            derivative,
+            parameters,
+            dt,
+            startTime,
+        });
         if (this.count > 0) {
             this.headPositionAttribute.needsUpdate = true;
         }

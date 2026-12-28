@@ -15,6 +15,8 @@ export interface SimulationState {
     axes: RenderAxes;
     parameters: AttractorParameters;
     dt: number;
+    speed: number;
+    maximumSpeed: boolean;
     count: number;
     tail: number;
     paused: boolean;
@@ -35,6 +37,8 @@ export interface SimulationOptions {
     axes: RenderAxes;
     parameters: AttractorParameters;
     dt: number;
+    speed: number;
+    maximumSpeed: boolean;
     count: number;
     tail: number;
     paused: boolean;
@@ -50,6 +54,7 @@ export interface SimulationOptions {
     frameRateLimit: number;
     customStart: PolynomialStart;
     onFps: (fps: string) => void;
+    onStepsPerSecond: (value: number) => void;
     onDiagnostic?: (value: 'runaway' | 'stationary' | null) => void;
 }
 
@@ -62,6 +67,8 @@ export function createSimulationState(
         axes: [options.axes[0], options.axes[1], options.axes[2]],
         parameters: { ...options.parameters },
         dt: options.dt,
+        speed: options.speed,
+        maximumSpeed: options.maximumSpeed,
         count: options.count,
         tail: options.tail,
         paused: options.paused,

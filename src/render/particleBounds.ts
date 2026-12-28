@@ -27,4 +27,20 @@ export class ParticleBounds {
         this.box.max.y = Math.max(this.box.max.y, y);
         this.box.max.z = Math.max(this.box.max.z, z);
     }
+
+    expandRange(
+        minimumX: number,
+        minimumY: number,
+        minimumZ: number,
+        maximumX: number,
+        maximumY: number,
+        maximumZ: number,
+    ): void {
+        this.box.min.x = Math.min(this.box.min.x, minimumX);
+        this.box.min.y = Math.min(this.box.min.y, minimumY);
+        this.box.min.z = Math.min(this.box.min.z, minimumZ);
+        this.box.max.x = Math.max(this.box.max.x, maximumX);
+        this.box.max.y = Math.max(this.box.max.y, maximumY);
+        this.box.max.z = Math.max(this.box.max.z, maximumZ);
+    }
 }

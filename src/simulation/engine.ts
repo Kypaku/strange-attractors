@@ -35,6 +35,10 @@ import type { PolynomialStart } from '../attractors/equation/polynomial';
 import { customDimensions } from '../attractors/equation/polynomial';
 import type { StillRenderSource } from '../render/stillTypes';
 import { axisNames, projectedCoordinate } from './helpers/axes';
+import {
+    applyStoredParameters,
+    type AppliedParameters,
+} from './helpers/appliedParameters';
 export type SimulationDiagnostic = 'runaway' | 'stationary' | null;
 
 export class AttractorSimulation {
@@ -130,7 +134,10 @@ export class AttractorSimulation {
         this.setView(this.state.view);
         this.timing = new SimulationTiming(
             options.frameRateLimit,
+            options.speed,
+            options.maximumSpeed,
             options.onFps,
+            options.onStepsPerSecond,
         );
         this.rebuild(true);
         this.frameId = window.requestAnimationFrame(this.animate);
@@ -168,6 +175,16 @@ export class AttractorSimulation {
 
     setDt(value: number): void {
         this.state.dt = value;
+    }
+
+    setSpeed(value: number): void {
+        this.state.speed = value;
+        this.timing.setSpeed(value);
+    }
+
+    setMaximumSpeed(value: boolean): void {
+        this.state.maximumSpeed = value;
+        this.timing.setMaximumSpeed(value);
     }
 
     setPalette(
@@ -277,68 +294,17 @@ export class AttractorSimulation {
         this.coordinateGrid.setVisible(value && this.state.view === '3d');
     }
 
-    applyParameters(options: {
-        attractor: AttractorKey;
-        dimensions: number;
-        axes: RenderAxes;
-        parameters: AttractorParameters;
-        dt: number;
-        count: number;
-        tail: number;
-        autoRotate: boolean;
-        palette: PaletteSelection;
-        coordinateGrid: boolean;
-        singleColor: string;
-        customPalette?: CustomPalette;
-        trajectory: TrajectoryMode;
-        view: ViewerView;
-        graphs: VisibleGraphs;
-        projections: VisibleProjections;
-        customStart: PolynomialStart;
-    }): boolean {
-        if (
-            !this.particles.setDimensions(options.dimensions, options.axes)
-            || !this.particles.applyCapacity(options.count, options.tail)
-        ) {
+    applyParameters(options: AppliedParameters): boolean {
+        if (!applyStoredParameters(this.state, this.particles, options)) {
             return false;
         }
-        this.state.key = options.attractor;
-        this.state.dimensions = options.dimensions;
-        this.state.axes = [
-            options.axes[0],
-            options.axes[1],
-            options.axes[2],
-        ];
-        this.state.parameters = { ...options.parameters };
-        this.state.dt = options.dt;
-        this.state.count = options.count;
-        this.state.tail = options.tail;
-        this.state.palette = options.palette;
-        this.state.singleColor = options.singleColor;
-        this.state.customPalette = options.customPalette;
-        this.state.trajectory = options.trajectory;
-        this.state.view = options.view;
-        this.state.graphs = [...options.graphs];
-        this.state.projections = options.projections.map(
-            (pair) => [pair[0], pair[1]],
-        );
-        this.state.customStart = [...options.customStart];
-        this.state.coordinateGrid = options.coordinateGrid;
         this.camera.setAutoRotate(options.autoRotate);
+        this.timing.setSpeed(options.speed);
+        this.timing.setMaximumSpeed(options.maximumSpeed);
         this.coordinateGrid.setVisible(
             options.coordinateGrid && options.view === '3d',
         );
         this.timing.reset();
-        this.particles.configure({
-            count: options.count,
-            tail: options.tail,
-            palette: options.palette,
-            singleColor: options.singleColor,
-            customPalette: options.customPalette,
-            trajectory: options.trajectory,
-            dimensions: options.dimensions,
-            axes: options.axes,
-        });
         this.rebuild(true);
         this.setView(options.view);
         this.setGraphs(options.graphs);
@@ -356,7 +322,7 @@ export class AttractorSimulation {
 
     setPaused(value: boolean): void {
         if (value !== this.state.paused) {
-            this.timing.resetSimulationElapsed();
+            this.timing.setPaused();
         }
         this.state.paused = value;
     }
@@ -384,6 +350,7 @@ export class AttractorSimulation {
     reset(): void {
         this.rebuild(true);
         this.state.paused = false;
+        this.timing.setPaused();
     }
 
     dispose(): void {
@@ -462,12 +429,17 @@ export class AttractorSimulation {
         if (!this.state.paused) {
             const definition = ATTRACTORS[this.state.key];
             const steps = this.timing.consumeSteps();
+            const calculationStarted = performance.now();
             const runaway = this.particles.advance(
                 steps,
                 definition.derivative,
                 this.state.parameters,
                 this.state.dt,
                 this.simulationTime,
+            );
+            this.timing.finishSteps(
+                steps,
+                performance.now() - calculationStarted,
             );
             this.simulationTime += steps * this.state.dt;
             if (runaway && this.state.key === 'custom') {

@@ -36,11 +36,15 @@ import SummaryDisplay from '../../attractors/equation/SummaryDisplay.vue';
 import type { PolynomialStart } from '../../attractors/equation/polynomial';
 import type { SimulationDiagnostic } from '../../simulation/engine';
 import type { StillRenderSource } from '../../render/stillTypes';
+import SpeedControl from './SpeedControl.vue';
 
 const props = defineProps<{
     attractor: AttractorKey;
     parameters: Record<string, number>;
     dt: number;
+    speed: number;
+    maximumSpeed: boolean;
+    stepsPerSecond: number;
     particleCount: number;
     tail: number;
     autoRotate: boolean;
@@ -68,6 +72,8 @@ const emit = defineEmits<{
     'update:attractor': [value: AttractorKey];
     'update:parameter': [key: string, value: number];
     'update:dt': [value: number];
+    'update:speed': [value: number];
+    'update:maximumSpeed': [value: boolean];
     'update:particleCount': [value: number];
     'update:tail': [value: number];
     'update:autoRotate': [value: boolean];
@@ -161,6 +167,14 @@ const dimensions = computed(() =>
                        :default-value="DEFAULT_DT"
                        :is-valid="isPositiveDt"
                        @update:model-value="emit('update:dt', $event)"
+        />
+
+        <SpeedControl
+            :speed="speed"
+            :maximum="maximumSpeed"
+            :steps-per-second="stepsPerSecond"
+            @update:speed="emit('update:speed', $event)"
+            @update:maximum="emit('update:maximumSpeed', $event)"
         />
 
         <SliderControl id="n" :label="t('Particles')"

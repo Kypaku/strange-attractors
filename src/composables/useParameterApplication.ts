@@ -19,6 +19,8 @@ interface ParameterRefs {
     attractor: Ref<AttractorKey>;
     parameters: Ref<AttractorParameterValues>;
     dt: Ref<number>;
+    speed: Ref<number>;
+    maximumSpeed: Ref<boolean>;
     particleCount: Ref<number>;
     tail: Ref<number>;
     autoRotate: Ref<boolean>;
@@ -64,6 +66,8 @@ export function useParameterApplication(
                 attractor: value.attractor,
                 parameters: value.attractorParameters[value.attractor],
                 dt: value.dt,
+                speed: value.speed,
+                maximumSpeed: value.maximumSpeed,
                 count: value.particleCount,
                 tail: value.tail,
                 autoRotate: value.autoRotate,
@@ -92,6 +96,8 @@ export function useParameterApplication(
             } as AttractorParameters;
         }
         options.refs.dt.value = value.dt;
+        options.refs.speed.value = value.speed;
+        options.refs.maximumSpeed.value = value.maximumSpeed;
         options.refs.particleCount.value = value.particleCount;
         options.refs.tail.value = value.tail;
         options.refs.autoRotate.value = value.autoRotate;

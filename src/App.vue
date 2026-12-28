@@ -19,6 +19,8 @@ const {
     attractor,
     attractorParameters,
     dt,
+    speed,
+    maximumSpeed,
     particleCount,
     tail,
     autoRotate,
@@ -37,6 +39,7 @@ const diagnostic = ref<SimulationDiagnostic>(null);
 const paused = ref(!settings.autostart);
 const hasStarted = ref(settings.autostart);
 const fps = ref(''); let simulation: AttractorSimulation | null = null;
+const stepsPerSecond = ref(0);
 const {
     customPalettes,
     palette,
@@ -56,24 +59,29 @@ const {
     },
     persistParameters,
 );
+const parameterRefs = {
+    attractor,
+    parameters: ref(attractorParameters),
+    attractorParameters,
+    dt,
+    speed,
+    maximumSpeed,
+    particleCount,
+    tail,
+    autoRotate,
+    coordinateGrid,
+    palette,
+    singleColor,
+    trajectory,
+    view,
+    graphs,
+    projections,
+    customStart,
+    customDimensions,
+    renderAxes,
+};
 const applyParameters = useParameterApplication({
-    refs: {
-        attractor,
-        parameters: ref(attractorParameters),
-        dt,
-        particleCount,
-        tail,
-        autoRotate,
-        coordinateGrid,
-        singleColor,
-        trajectory,
-        view,
-        graphs,
-        projections,
-        customStart,
-        customDimensions,
-        renderAxes,
-    },
+    refs: parameterRefs,
     simulation: () => simulation,
     resolveImport,
     commitImport,
@@ -84,29 +92,14 @@ const {
     updateAttractor,
     updateParameter,
     updateDt,
+    updateSpeed,
+    updateMaximumSpeed,
     updateParticleCount,
     updateTail,
     updateAutoRotate,
     updateTrajectory,
 } = useViewerParameters({
-    refs: {
-        attractor,
-        attractorParameters,
-        dt,
-        particleCount,
-        tail,
-        autoRotate,
-        coordinateGrid,
-        palette,
-        singleColor,
-        trajectory,
-        view,
-        graphs,
-        projections,
-        customStart,
-        customDimensions,
-        renderAxes,
-    },
+    refs: parameterRefs,
     simulation: () => simulation,
     currentPalette,
     persist: persistParameters,
@@ -150,6 +143,7 @@ useSimulationLifecycle(
             autoRotate: autoRotate.value,
             frameRateLimit: settings.frameRateLimit,
             onFps: value => { fps.value = value; },
+            onStepsPerSecond: value => { stepsPerSecond.value = value; },
             onDiagnostic: value => { diagnostic.value = value; },
         },
     ),
@@ -167,6 +161,9 @@ function persistParameters(): void {
         :attractor="attractor"
         :parameters="parameters"
         :dt="dt"
+        :speed="speed"
+        :maximum-speed="maximumSpeed"
+        :steps-per-second="stepsPerSecond"
         :particle-count="particleCount"
         :tail="tail"
         :auto-rotate="autoRotate"
@@ -191,6 +188,8 @@ function persistParameters(): void {
         :get-render-source="getRenderSource"
         @update:attractor="updateAttractor" @update:parameter="updateParameter"
         @update:dt="updateDt" @update:particle-count="updateParticleCount"
+        @update:speed="updateSpeed"
+        @update:maximum-speed="updateMaximumSpeed"
         @update:tail="updateTail"
         @update:auto-rotate="updateAutoRotate"
         @update:coordinate-grid="updateCoordinateGrid"

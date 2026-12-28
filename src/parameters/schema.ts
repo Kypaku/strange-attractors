@@ -30,6 +30,8 @@ export interface ViewerParameters {
     attractor: AttractorKey;
     attractorParameters: AttractorParameterValues;
     dt: number;
+    speed: number;
+    maximumSpeed: boolean;
     particleCount: number;
     tail: number;
     autoRotate: boolean;
@@ -53,6 +55,7 @@ interface ParameterFile {
 }
 
 export const DEFAULT_DT = 0.005;
+export const DEFAULT_SPEED = 1;
 export const DEFAULT_PARTICLE_COUNT = 8;
 export const DEFAULT_TAIL = 1500;
 export const DEFAULT_TRAJECTORY: TrajectoryMode = 'lines';
@@ -66,6 +69,10 @@ export function isFiniteNumber(value: unknown): value is number {
 }
 
 export function isPositiveDt(value: unknown): value is number {
+    return isFiniteNumber(value) && value > 0;
+}
+
+export function isPositiveSpeed(value: unknown): value is number {
     return isFiniteNumber(value) && value > 0;
 }
 
@@ -180,6 +187,8 @@ export function createDefaultParameters(): ViewerParameters {
         attractor: 'lorenz',
         attractorParameters,
         dt: DEFAULT_DT,
+        speed: DEFAULT_SPEED,
+        maximumSpeed: false,
         particleCount: DEFAULT_PARTICLE_COUNT,
         tail: DEFAULT_TAIL,
         autoRotate: false,
@@ -262,6 +271,10 @@ export function normalizeStoredParameters(value: unknown): ViewerParameters {
         attractor,
         attractorParameters,
         dt: isPositiveDt(stored.dt) ? stored.dt : defaults.dt,
+        speed: isPositiveSpeed(stored.speed) ? stored.speed : defaults.speed,
+        maximumSpeed: typeof stored.maximumSpeed === 'boolean'
+            ? stored.maximumSpeed
+            : defaults.maximumSpeed,
         particleCount: isParticleCount(stored.particleCount)
             ? stored.particleCount
             : defaults.particleCount,

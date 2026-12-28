@@ -18,6 +18,8 @@ export function useInitialViewerState(initial: ViewerParameters) {
             initial.attractorParameters,
         ),
         dt: ref(initial.dt),
+        speed: ref(initial.speed),
+        maximumSpeed: ref(initial.maximumSpeed),
         particleCount: ref(initial.particleCount),
         tail: ref(initial.tail),
         autoRotate: ref(initial.autoRotate),

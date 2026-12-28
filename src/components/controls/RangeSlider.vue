@@ -11,6 +11,8 @@ const props = defineProps<{
     step: number;
     defaultValue: number;
     integer?: boolean;
+    logarithmic?: boolean;
+    disabled?: boolean;
     isValid: (value: number) => boolean;
 }>();
 
@@ -22,6 +24,9 @@ const editing = ref(false);
 const draft = ref('');
 const field = ref<HTMLInputElement | null>(null);
 const displayValue = computed(() => editing.value ? draft.value : formatValue());
+const sliderValue = computed(() => props.logarithmic
+    ? Math.log10(Math.min(props.max, Math.max(props.min, props.modelValue)))
+    : props.modelValue);
 
 function formatNumber(value: number): string {
     const absolute = Math.abs(value);
@@ -116,7 +121,10 @@ function keydown(event: KeyboardEvent): void {
 }
 
 function sliderInput(event: Event): void {
-    const value = Number((event.target as HTMLInputElement).value);
+    const sliderValue = Number((event.target as HTMLInputElement).value);
+    const value = props.logarithmic
+        ? Number((10 ** sliderValue).toPrecision(4))
+        : sliderValue;
     emit('update:modelValue', value);
 }
 
@@ -143,6 +151,7 @@ watch(
                 role="spinbutton"
                 :aria-label="label"
                 :aria-valuenow="modelValue"
+                :disabled="disabled"
                 :value="displayValue"
                 @focus="focus"
                 @input="draft = ($event.target as HTMLInputElement).value"
@@ -154,10 +163,11 @@ watch(
             :id="id"
             type="range"
             :aria-label="label"
-            :min="min"
-            :max="max"
-            :step="step"
-            :value="modelValue"
+            :min="logarithmic ? Math.log10(min) : min"
+            :max="logarithmic ? Math.log10(max) : max"
+            :step="logarithmic ? 0.001 : step"
+            :value="sliderValue"
+            :disabled="disabled"
             @input="sliderInput"
         >
     </div>

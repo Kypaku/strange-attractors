@@ -71,6 +71,35 @@ h1 {
     border-color: #5b8cff;
 }
 
+.control-value:disabled,
+input[type='range']:disabled {
+    opacity: 0.55;
+    cursor: default;
+}
+
+.speed-maximum {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 22px;
+    margin-top: 2px;
+    color: #8b93a3;
+    font-size: 12px;
+}
+
+.speed-maximum label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #d7dce5;
+    cursor: pointer;
+}
+
+.speed-maximum input {
+    margin: 0;
+    accent-color: #5b8cff;
+}
+
 input[type='range'] {
     width: 100%;
     accent-color: #5b8cff;

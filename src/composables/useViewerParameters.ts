@@ -19,6 +19,8 @@ interface ViewerParameterRefs {
     attractor: Ref<AttractorKey>;
     attractorParameters: AttractorParameterValues;
     dt: Ref<number>;
+    speed: Ref<number>;
+    maximumSpeed: Ref<boolean>;
     particleCount: Ref<number>;
     tail: Ref<number>;
     autoRotate: Ref<boolean>;
@@ -46,6 +48,16 @@ export function useViewerParameters(options: ViewerParameterOptions) {
     const updateDt = usePersistedUpdate(
         refs.dt,
         (value) => options.simulation()?.setDt(value),
+        options.persist,
+    );
+    const updateSpeed = usePersistedUpdate(
+        refs.speed,
+        (value) => options.simulation()?.setSpeed(value),
+        options.persist,
+    );
+    const updateMaximumSpeed = usePersistedUpdate(
+        refs.maximumSpeed,
+        (value) => options.simulation()?.setMaximumSpeed(value),
         options.persist,
     );
     const updateParticleCount = usePersistedUpdate(
@@ -80,6 +92,8 @@ export function useViewerParameters(options: ViewerParameterOptions) {
             attractor: refs.attractor.value,
             attractorParameters,
             dt: refs.dt.value,
+            speed: refs.speed.value,
+            maximumSpeed: refs.maximumSpeed.value,
             particleCount: refs.particleCount.value,
             tail: refs.tail.value,
             autoRotate: refs.autoRotate.value,
@@ -125,6 +139,8 @@ export function useViewerParameters(options: ViewerParameterOptions) {
         updateAttractor,
         updateParameter,
         updateDt,
+        updateSpeed,
+        updateMaximumSpeed,
         updateParticleCount,
         updateTail,
         updateAutoRotate,

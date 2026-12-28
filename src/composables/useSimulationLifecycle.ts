@@ -9,6 +9,7 @@ interface RuntimeOptions {
     autoRotate: boolean;
     frameRateLimit: number;
     onFps: (value: string) => void;
+    onStepsPerSecond: (value: number) => void;
     onDiagnostic: (value: SimulationDiagnostic) => void;
 }
 
@@ -22,6 +23,8 @@ export function createViewerSimulation(
         attractor: parameters.attractor,
         parameters: parameters.attractorParameters[parameters.attractor],
         dt: parameters.dt,
+        speed: parameters.speed,
+        maximumSpeed: parameters.maximumSpeed,
         count: parameters.particleCount,
         tail: parameters.tail,
         paused: runtime.paused,
@@ -39,6 +42,7 @@ export function createViewerSimulation(
         dimensions: custom ? parameters.customDimensions : 3,
         axes: [...parameters.renderAxes],
         onFps: runtime.onFps,
+        onStepsPerSecond: runtime.onStepsPerSecond,
         onDiagnostic: runtime.onDiagnostic,
     });
 }
