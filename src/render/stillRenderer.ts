@@ -66,6 +66,7 @@ export class StillRenderer {
         }
         this.renderer.setPixelRatio(1);
         this.renderer.setSize(width, height, false);
+        this.renderer.autoClear = false;
         this.renderer.outputColorSpace = THREE.SRGBColorSpace;
         this.renderer.setClearColor(0x000000, 0);
         this.camera = this.createCamera();

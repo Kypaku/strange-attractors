@@ -57,8 +57,8 @@ varying vec2 vUv;
 void main() {
     vec3 accumulated = texture2D(densityTexture, vUv).rgb;
     float luminance = max(dot(accumulated, vec3(0.2126, 0.7152, 0.0722)), 0.0000001);
-    float amount = max(0.0, brightness) * luminance / max(reference * 0.18, 0.0000001);
-    float mapped = pow(1.0 - exp(-amount * 1.2), 0.58);
+    float amount = max(0.0, brightness) * luminance / max(reference * 0.85, 0.0000001);
+    float mapped = pow(1.0 - exp(-amount * 1.15), 0.72);
     vec3 saturated = accumulated * (mapped / luminance);
     float minimum = min(min(accumulated.r, accumulated.g), accumulated.b);
     vec3 chroma = accumulated - vec3(minimum);
@@ -66,9 +66,9 @@ void main() {
     vec3 pureHue = chromaPeak > 0.0000001
         ? chroma / chromaPeak
         : accumulated / max(luminance, 0.0000001);
-    vec3 colourful = mix(saturated, pureHue * mapped, 0.65);
+    vec3 colourful = mix(saturated, pureHue * mapped, 0.82);
     vec3 exposed = colourful * pow(max(brightness, 0.01), 0.35);
-    float ceiling = min(0.94, 0.84 + 0.08 * log2(max(brightness, 1.0)));
+    float ceiling = min(0.88, 0.82 + 0.06 * log2(max(brightness, 1.0)));
     vec3 limited = exposed * min(1.0, ceiling / max(max(exposed.r, exposed.g), exposed.b));
     gl_FragColor = vec4(background + limited, 1.0);
     #include <colorspace_fragment>
