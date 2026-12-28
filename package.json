@@ -1,5 +1,13 @@
 {
     "name": "strange-attractors",
+    "version": "0.1.0",
+    "description": "An interactive 3D strange attractor explorer with live trajectories, projections, custom equations, and high-resolution image rendering.",
+    "license": "MIT",
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/Kypaku/strange-attractors.git"
+    },
+    "homepage": "https://kypaku.github.io/pages/sa2027/",
     "private": true,
     "type": "module",
     "scripts": {
@@ -9,7 +17,10 @@
         "typecheck": "vue-tsc --noEmit",
         "lint": "eslint . --max-warnings 0 && node scripts/check-lines.mjs && node scripts/check-file-counts.mjs",
         "lint:fix": "npm run lint -- --fix",
-        "check": "npm run lint && npm run typecheck"
+        "check": "npm run lint && npm run typecheck",
+        "release": "node scripts/release/release.mjs",
+        "zenodo": "node scripts/release/zenodo.mjs",
+        "test": "node --test"
     },
     "dependencies": {
         "three": "0.160.0",
