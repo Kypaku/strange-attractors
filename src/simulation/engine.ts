@@ -344,6 +344,7 @@ export class AttractorSimulation {
             this.layout,
             this.projectionOrigin,
             this.state.axes,
+            this.particles,
         );
     }
 

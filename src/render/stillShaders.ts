@@ -53,6 +53,7 @@ uniform sampler2D densityTexture;
 uniform float reference;
 uniform float brightness;
 uniform vec3 background;
+uniform float rainbow;
 varying vec2 vUv;
 void main() {
     vec3 accumulated = texture2D(densityTexture, vUv).rgb;
@@ -66,7 +67,9 @@ void main() {
     vec3 pureHue = chromaPeak > 0.0000001
         ? chroma / chromaPeak
         : accumulated / max(luminance, 0.0000001);
-    vec3 colourful = mix(saturated, pureHue * mapped, 0.82);
+    vec3 colourful = mix(saturated, pureHue * mapped, mix(0.82, 0.98, rainbow));
+    float grey = dot(colourful, vec3(0.2126, 0.7152, 0.0722));
+    colourful = mix(vec3(grey), colourful, mix(1.0, 1.75, rainbow));
     vec3 exposed = colourful * pow(max(brightness, 0.01), 0.35);
     float ceiling = min(0.88, 0.82 + 0.06 * log2(max(brightness, 1.0)));
     vec3 limited = exposed * min(1.0, ceiling / max(max(exposed.r, exposed.g), exposed.b));

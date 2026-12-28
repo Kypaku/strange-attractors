@@ -16,7 +16,10 @@ export function tickText(value: number, step: number): string {
     // Погрешность сложения не должна превращать ноль в 1.2e-15 или -0.
     const tick = Math.abs(value) < step * 1e-6 ? 0 : value;
     const absolute = Math.abs(tick);
-    if ((absolute !== 0 && absolute < 0.001) || absolute >= 100000) {
+    if (absolute >= 100000 && absolute < 1000000000) {
+        return formatInteger(tick, 6);
+    }
+    if ((absolute !== 0 && absolute < 0.001) || absolute >= 1000000000) {
         const decimals = Math.min(
             15,
             Math.max(
@@ -30,3 +33,15 @@ export function tickText(value: number, step: number): string {
     const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step))));
     return tick.toFixed(decimals);
 }
+
+export function formatInteger(value: number, maximumFractionDigits = 0): string {
+    return new Intl.NumberFormat(
+        locale.value === 'ru' ? 'ru-RU' : 'en-US',
+        {
+            useGrouping: true,
+            maximumFractionDigits,
+        },
+    ).format(value);
+}
+import { locale } from '../i18n';
+

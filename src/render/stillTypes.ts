@@ -40,6 +40,10 @@ export interface StillRenderSource {
     customPalette?: CustomPalette;
     windowWidth: number;
     windowHeight: number;
+    movingParticles: Array<{
+        state: number[];
+        points: Float32Array;
+    }>;
 }
 
 export interface StillRenderProgress {

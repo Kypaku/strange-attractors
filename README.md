@@ -20,6 +20,7 @@ dataset is required.
 - Built-in and editable custom palettes, with English and Russian interfaces.
 - JSON parameter export/import and local browser persistence.
 - Off-screen high-resolution PNG rendering with presets and custom dimensions.
+- Frame-by-frame MP4 or WebM animation videos with preview and custom sizes.
 
 ## Run locally
 

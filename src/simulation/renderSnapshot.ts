@@ -3,6 +3,7 @@ import type { StillRenderSource } from '../render/stillTypes';
 import type { SimulationCamera } from './camera';
 import type { SimulationLayout } from './layout';
 import type { RenderAxes } from '../parameters/schema';
+import type { ParticleBuffers } from './particles';
 
 export function createStillRenderSource(
     state: SimulationState,
@@ -10,6 +11,7 @@ export function createStillRenderSource(
     layout: SimulationLayout,
     origin: readonly number[],
     axes: RenderAxes,
+    particles: ParticleBuffers,
 ): StillRenderSource {
     const starts = Array.from(
         { length: state.count },
@@ -56,5 +58,6 @@ export function createStillRenderSource(
             : undefined,
         windowWidth: layout.width,
         windowHeight: layout.height,
+        movingParticles: particles.getMovingParticles(),
     };
 }

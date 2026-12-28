@@ -1,0 +1,53 @@
+.viewer-dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.viewer-dialog-actions .render-button {
+    margin-top: 8px;
+}
+
+.animation-dialog .render-field {
+    margin-top: 10px;
+}
+
+.animation-dialog .render-field select {
+    width: 100%;
+    margin-top: 4px;
+}
+
+.animation-used-size {
+    margin: 8px 0 0;
+    color: #8993a5;
+    font-size: 11px;
+}
+
+.animation-result {
+    margin-top: 14px;
+}
+
+.animation-result video {
+    display: block;
+    width: 100%;
+    max-height: 260px;
+    border: 1px solid #2a3245;
+    border-radius: 7px;
+    background: #05070a;
+}
+
+.animation-result p {
+    margin: 6px 0 0;
+    color: #aab3c3;
+    font-size: 12px;
+}
+
+.animation-dialog .render-actions {
+    flex-wrap: wrap;
+}
+
+@media (max-height: 640px) {
+    .animation-result video {
+        max-height: 180px;
+    }
+}

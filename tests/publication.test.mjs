@@ -86,6 +86,21 @@ describe('publication metadata', () => {
         assert.ok(jpg.length < 300 * 1024);
     });
 
+    it('bundles the exact video muxer version and its licence', () => {
+        assert.equal(packageJson.dependencies.mediabunny, '1.66.8');
+        assert.equal(
+            lock.packages['node_modules/mediabunny'].version,
+            '1.66.8',
+        );
+        const publication = read('scripts/vite/publication.mjs');
+        assert.match(publication, /'mediabunny'/);
+        assert.ok(
+            read('node_modules/mediabunny/LICENSE').includes(
+                'Mozilla Public License Version 2.0',
+            ),
+        );
+    });
+
     it('has a generated compact icon and UTF-8 BOM PowerShell wrapper', () => {
         const icon = readFileSync(
             new URL('../public/favicon.svg', import.meta.url),

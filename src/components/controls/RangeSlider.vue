@@ -94,8 +94,7 @@ async function blur(): Promise<void> {
     restore();
 }
 
-function cancel(event: KeyboardEvent): void {
-    event.preventDefault();
+function cancel(): void {
     restore();
     field.value?.blur();
 }
@@ -112,7 +111,7 @@ function keydown(event: KeyboardEvent): void {
         event.preventDefault();
         void commit();
     } else if (event.key === 'Escape') {
-        cancel(event);
+        cancel();
     } else if (event.key === 'ArrowUp') {
         stepValue(event, 1);
     } else if (event.key === 'ArrowDown') {

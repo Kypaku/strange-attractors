@@ -6,6 +6,7 @@ import {
     isPositiveSpeed,
 } from '../../parameters/schema';
 import { STEPS_PER_SECOND } from '../../simulation/timing';
+import { formatInteger } from '../../views/scale';
 import SliderControl from './RangeSlider.vue';
 
 const props = defineProps<{
@@ -41,7 +42,7 @@ const reachedSpeed = computed(() => props.maximum
         />
         <div class="speed-maximum">
             <span id="speed-rate" class="speed-rate">
-                {{ reachedSpeed }} {{ t('steps/s') }}
+                {{ formatInteger(reachedSpeed) }} {{ t('steps/s') }}
             </span>
             <label for="maximum-speed">
                 {{ t('Maximum') }}

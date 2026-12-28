@@ -79,7 +79,13 @@ export class SimulationCamera {
         this.clearControlMomentum();
         const sample = Array.from(start);
         const origin = Array.from(start);
-        const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
+        // Длинная выборка Лоренца не обрезает поздно проявляющееся крыло.
+        const sampleDuration = definition.name === 'Lorenz' ? 120 : 30;
+        const sampleMaximum = definition.name === 'Lorenz' ? 24000 : 8000;
+        const sampleCount = Math.min(
+            sampleMaximum,
+            Math.max(500, Math.round(sampleDuration / dt)),
+        );
         const points = new Float64Array((sampleCount + 8) * 3);
         const direction = start.length === 2
             ? new THREE.Vector3(0, 0, 1)

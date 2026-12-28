@@ -6,6 +6,7 @@ const packageJson = JSON.parse(
 const packages = [
     'three',
     'vue',
+    'mediabunny',
     '@vue/runtime-dom',
     '@vue/runtime-core',
     '@vue/reactivity',

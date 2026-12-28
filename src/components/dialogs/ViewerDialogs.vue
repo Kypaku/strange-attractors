@@ -6,6 +6,7 @@ import type {
     ViewerView,
 } from '../../parameters/schema';
 import type { StillRenderSource } from '../../render/stillTypes';
+import AnimationDialog from './AnimationDialog.vue';
 import RenderDialog from './RenderDialog.vue';
 import SettingsDialog from './SettingsDialog.vue';
 
@@ -14,6 +15,9 @@ defineProps<{
     language: LanguagePreference;
     frameRateLimit: number;
     particleCount: number;
+    tail: number;
+    speed: number;
+    maximumSpeed: boolean;
     trajectory: TrajectoryMode;
     view: ViewerView;
     getRenderSource: () => StillRenderSource | null;
@@ -42,11 +46,23 @@ const emit = defineEmits<{
         @restore-parameters="emit('restoreParameters')"
         @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
     />
-    <RenderDialog
-        :particle-count="particleCount"
-        :trajectory="trajectory"
-        :view="view"
-        :get-source="getRenderSource"
-        @suspend="emit('suspendRender', $event)"
-    />
+    <div class="viewer-dialog-actions">
+        <RenderDialog
+            :particle-count="particleCount"
+            :trajectory="trajectory"
+            :view="view"
+            :get-source="getRenderSource"
+            @suspend="emit('suspendRender', $event)"
+        />
+        <AnimationDialog
+            :particle-count="particleCount"
+            :tail="tail"
+            :trajectory="trajectory"
+            :speed="speed"
+            :maximum-speed="maximumSpeed"
+            :view="view"
+            :get-source="getRenderSource"
+            @suspend="emit('suspendRender', $event)"
+        />
+    </div>
 </template>

@@ -18,6 +18,34 @@ export interface StillChunk {
     completed: number;
 }
 
+export function createStillStarts(
+    source: StillRenderSource,
+    particleCount: number,
+): number[][] {
+    return Array.from({ length: particleCount }, (_, index) => {
+        if (source.starts[index]) {
+            return Array.from(
+                { length: source.dimensions },
+                (_, coordinate) => source.starts[index][coordinate] ?? 0,
+            );
+        }
+        const base = source.starts[0];
+        return Array.from(
+            { length: source.dimensions },
+            (_, coordinate) => (base[coordinate] ?? 0)
+                + (
+                    coordinate === 0
+                        ? 0.8
+                        : coordinate === 1
+                            ? 1
+                            : coordinate === 2
+                                ? 0.6
+                                : 0.5 + (coordinate % 3) * 0.1
+                ) * index * 0.004,
+        );
+    });
+}
+
 export class StillIntegrator {
     private readonly states: number[][];
     private readonly starts: number[][];
@@ -35,28 +63,7 @@ export class StillIntegrator {
         private readonly pointCount: number,
         private readonly derivative: Derivative,
     ) {
-        this.starts = Array.from({ length: particleCount }, (_, index) => {
-            if (source.starts[index]) {
-                return Array.from(
-                    { length: source.dimensions },
-                    (_, coordinate) => source.starts[index][coordinate] ?? 0,
-                );
-            }
-            const base = source.starts[0];
-            return Array.from(
-                { length: source.dimensions },
-                (_, coordinate) => (base[coordinate] ?? 0)
-                    + (
-                        coordinate === 0
-                            ? 0.8
-                            : coordinate === 1
-                                ? 1
-                                : coordinate === 2
-                                    ? 0.6
-                                    : 0.5 + (coordinate % 3) * 0.1
-                    ) * index * 0.004,
-            );
-        });
+        this.starts = createStillStarts(source, particleCount);
         this.states = this.starts.map((start) => [...start]);
         this.heads = new Float32Array(particleCount * 3);
         this.total = particleCount * pointCount;

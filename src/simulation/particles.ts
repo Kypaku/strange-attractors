@@ -296,6 +296,12 @@ export class ParticleBuffers {
     getDimensions(): number { return this.dimensions; }
     getGraphColor(index: number): string { return this.particles[index].graphColor; }
     getGraphRgb(index: number): Uint8ClampedArray { return this.particles[index].graphRgb; }
+    getMovingParticles(): Array<{ state: number[]; points: Float32Array }> {
+        return this.particles.slice(0, this.count).map((particle) => ({
+            state: [...particle.state],
+            points: particle.position.slice(0, particle.count * 3),
+        }));
+    }
     private seed(particle: Particle): void {
         copyState(particle.state, particle.start);
         particle.count = 0;

@@ -39,6 +39,7 @@ function drawHorizontalAxis(
 ): void {
     const { left, top, width, height, rightLabelClearance = 0 } = options;
     const first = ticks(axis)[0];
+    let previousRight = Number.NEGATIVE_INFINITY;
     context.textBaseline = 'top';
     context.textAlign = 'center';
     for (
@@ -58,12 +59,13 @@ function drawHorizontalAxis(
         if (x > left + width - rightLabelClearance) {
             continue;
         }
-        context.fillStyle = '#7f899c';
-        context.fillText(
-            tickText(value + axis.origin, axis.step),
-            x,
-            top + height + 5,
-        );
+        const text = tickText(value + axis.origin, axis.step);
+        const halfWidth = context.measureText(text).width / 2;
+        if (x - halfWidth > previousRight + 7) {
+            context.fillStyle = '#7f899c';
+            context.fillText(text, x, top + height + 5);
+            previousRight = x + halfWidth;
+        }
     }
     if (options.horizontalTitle) {
         context.fillStyle = '#aeb8c9';

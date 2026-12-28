@@ -169,6 +169,32 @@ const ru: Record<string, string> = {
         'Видеокарта не поддерживает цели рендера с плавающей точкой.',
     'The picture could not be rendered. Please reduce its size or particle count.':
         'Не удалось создать изображение. Уменьшите размер или число частиц.',
+    'Animation': 'Анимация',
+    'Close animation': 'Закрыть анимацию',
+    'Video is available in 3D view only.':
+        'Видео доступно только в трёхмерном виде.',
+    'Content': 'Содержание',
+    'Moving particles': 'Движение частиц',
+    'Whole attractor': 'Весь аттрактор',
+    'Duration in seconds': 'Длительность в секундах',
+    'Frames per second': 'Кадров в секунду',
+    'Square 1080×1080': 'Квадрат 1080×1080',
+    'Vertical 1080×1920': 'Вертикаль 1080×1920',
+    'Video size actually used:': 'Фактический размер видео:',
+    'Camera turns': 'Обороты камеры',
+    'Speed of motion': 'Скорость движения',
+    'Preview': 'Предпросмотр',
+    'Create video': 'Создать видео',
+    'Save video': 'Сохранить видео',
+    'Time left:': 'Осталось:',
+    'This browser does not support WebCodecs video encoding.':
+        'Этот браузер не поддерживает кодирование видео через WebCodecs.',
+    'This browser cannot encode a video of this size.':
+        'Этот браузер не может закодировать видео такого размера.',
+    'The graphics card cannot create this video. Largest possible side:':
+        'Видеокарта не может создать это видео. Наибольшая возможная сторона:',
+    'The video could not be created. Try a smaller size or fewer points.':
+        'Не удалось создать видео. Уменьшите размер или число точек.',
 };
 
 export default ru;
