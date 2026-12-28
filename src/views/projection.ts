@@ -185,7 +185,7 @@ export class ProjectionGraphRenderer {
                 view.plot.height,
             );
             this.renderer.render(this.scene, entry.camera);
-            this.drawGrid(entry, false);
+            this.drawGrid(entry);
         }
         this.renderer.autoClear = autoClear;
     }
@@ -194,7 +194,7 @@ export class ProjectionGraphRenderer {
         for (const entry of this.entries) {
             this.updateScaleFromParticles(entry);
             this.setupView(entry);
-            this.drawGrid(entry, true);
+            this.drawGrid(entry);
             this.drawParticles(entry);
         }
     }
@@ -334,18 +334,11 @@ export class ProjectionGraphRenderer {
         view.top = centerY + halfY;
     }
 
-    private drawGrid(
-        entry: ProjectionEntry,
-        shownRangeSteps: boolean,
-    ): void {
+    private drawGrid(entry: ProjectionEntry): void {
         const { pair, scale, view } = entry;
         if (!scale.initialized) return;
-        const horizontalStep = shownRangeSteps
-            ? niceStep(view.right - view.left, 10)
-            : scale.horizontalStep;
-        const verticalStep = shownRangeSteps
-            ? niceStep(view.top - view.bottom, 10)
-            : scale.verticalStep;
+        const horizontalStep = niceStep(view.right - view.left, 10);
+        const verticalStep = niceStep(view.top - view.bottom, 10);
         drawPlotGrid(this.context, {
             left: view.plot.left,
             top: view.plot.top,

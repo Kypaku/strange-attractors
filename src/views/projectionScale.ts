@@ -127,21 +127,41 @@ function expandProjectionScale(
     verticalMinimum: number,
     verticalMaximum: number,
 ): void {
+    const expandedHorizontalMinimum = Math.min(
+        scale.horizontalMinimum,
+        horizontalMinimum,
+    );
+    const expandedHorizontalMaximum = Math.max(
+        scale.horizontalMaximum,
+        horizontalMaximum,
+    );
+    const expandedVerticalMinimum = Math.min(
+        scale.verticalMinimum,
+        verticalMinimum,
+    );
+    const expandedVerticalMaximum = Math.max(
+        scale.verticalMaximum,
+        verticalMaximum,
+    );
+    scale.horizontalStep = niceStep(
+        expandedHorizontalMaximum - expandedHorizontalMinimum,
+        5,
+    );
+    scale.verticalStep = niceStep(
+        expandedVerticalMaximum - expandedVerticalMinimum,
+        5,
+    );
     scale.horizontalMinimum = Math.floor(
-        Math.min(scale.horizontalMinimum, horizontalMinimum)
-            / scale.horizontalStep,
+        expandedHorizontalMinimum / scale.horizontalStep,
     ) * scale.horizontalStep - scale.horizontalStep;
     scale.horizontalMaximum = Math.ceil(
-        Math.max(scale.horizontalMaximum, horizontalMaximum)
-            / scale.horizontalStep,
+        expandedHorizontalMaximum / scale.horizontalStep,
     ) * scale.horizontalStep + scale.horizontalStep;
     scale.verticalMinimum = Math.floor(
-        Math.min(scale.verticalMinimum, verticalMinimum)
-            / scale.verticalStep,
+        expandedVerticalMinimum / scale.verticalStep,
     ) * scale.verticalStep - scale.verticalStep;
     scale.verticalMaximum = Math.ceil(
-        Math.max(scale.verticalMaximum, verticalMaximum)
-            / scale.verticalStep,
+        expandedVerticalMaximum / scale.verticalStep,
     ) * scale.verticalStep + scale.verticalStep;
 }
 
