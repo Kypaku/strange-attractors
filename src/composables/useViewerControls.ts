@@ -1,15 +1,15 @@
 import type { Ref } from 'vue';
-import { createDefaultParameters } from '../parameters';
+import { createDefaultParameters } from '../parameters/schema';
 import type {
     AttractorParameterValues,
     ViewerParameters,
     ViewerView,
     VisibleGraphs,
     VisibleProjections,
-} from '../parameters';
-import type { CustomPalette, PaletteSelection } from '../palettes';
-import type { PolynomialStart } from '../equation/polynomial';
-import type { AttractorSimulation } from '../simulation';
+} from '../parameters/schema';
+import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
+import type { PolynomialStart } from '../attractors/equation/polynomial';
+import type { AttractorSimulation } from '../simulation/engine';
 
 interface ViewerControlOptions {
     attractorParameters: AttractorParameterValues;

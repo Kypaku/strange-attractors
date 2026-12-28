@@ -1,10 +1,14 @@
 import { createApp } from 'vue';
 import { watchEffect } from 'vue';
 import App from './App.vue';
-import { locale, t } from './i18n';
-import './style.css';
-import './palettes/editor.css';
-import './equation/equation.css';
+import { locale, t } from './i18n/index';
+import './styles/base.css';
+import './styles/controls.css';
+import './styles/settings.css';
+import './styles/equation-preview.css';
+import './styles/overlay.css';
+import './styles/palette-editor.css';
+import './styles/equation-dialog.css';
 
 watchEffect(() => {
     document.documentElement.lang = locale.value;

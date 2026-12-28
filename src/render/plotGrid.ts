@@ -1,4 +1,4 @@
-import { tickText } from '../views/timeGraphScale';
+import { tickText } from '../views/scale';
 
 export interface PlotAxis {
     minimum: number;

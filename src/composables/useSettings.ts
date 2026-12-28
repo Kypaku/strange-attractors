@@ -1,6 +1,6 @@
 import { reactive, readonly } from 'vue';
-import { setLanguagePreference } from '../i18n';
-import type { LanguagePreference } from '../i18n';
+import { setLanguagePreference } from '../i18n/index';
+import type { LanguagePreference } from '../i18n/index';
 
 const STORAGE_KEY = 'strange-attractors:settings';
 const DEFAULT_SETTINGS = {

@@ -7,7 +7,7 @@
         "build": "vue-tsc --noEmit && vite build",
         "preview": "vite preview",
         "typecheck": "vue-tsc --noEmit",
-        "lint": "eslint . --max-warnings 0 && node scripts/check-lines.mjs",
+        "lint": "eslint . --max-warnings 0 && node scripts/check-lines.mjs && node scripts/check-file-counts.mjs",
         "lint:fix": "npm run lint -- --fix",
         "check": "npm run lint && npm run typecheck"
     },

@@ -5,20 +5,20 @@ import {
     findCustomPalette,
     harmoniousColors,
     uniquePaletteName,
-} from '../palettes/customPalettes';
-import { t } from '../i18n';
+} from '../palettes/custom';
+import { t } from '../i18n/index';
 import {
     customPaletteSelection,
     PALETTES,
     paletteColor,
     rgbToHex,
-} from '../palettes';
+} from '../palettes/catalog';
 import type {
     CustomPalette,
     CustomPaletteMode,
     PaletteKey,
     PaletteSelection,
-} from '../palettes';
+} from '../palettes/catalog';
 
 interface EditorProps {
     selection: PaletteSelection;

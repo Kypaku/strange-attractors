@@ -1,8 +1,8 @@
 import type { Ref } from 'vue';
-import { ATTRACTOR_KEYS } from '../attractors';
-import type { AttractorKey } from '../attractors';
-import type { CustomPalette, PaletteSelection } from '../palettes';
-import type { PolynomialStart } from '../equation/polynomial';
+import { ATTRACTOR_KEYS } from '../attractors/definitions';
+import type { AttractorKey } from '../attractors/definitions';
+import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
+import type { PolynomialStart } from '../attractors/equation/polynomial';
 import type {
     AttractorParameterValues,
     TrajectoryMode,
@@ -10,8 +10,8 @@ import type {
     ViewerView,
     VisibleGraphs,
     VisibleProjections,
-} from '../parameters';
-import type { AttractorSimulation } from '../simulation';
+} from '../parameters/schema';
+import type { AttractorSimulation } from '../simulation/engine';
 import { usePersistedUpdate } from './usePersistedUpdate';
 
 interface ViewerParameterRefs {

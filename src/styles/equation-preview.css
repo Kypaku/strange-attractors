@@ -1,0 +1,26 @@
+#eq {
+    margin-top: 16px;
+    padding: 11px 13px;
+    border: 1px solid #222a3a;
+    border-radius: 10px;
+    background: #0c1018;
+    font-size: 13.5px;
+    line-height: 1.7;
+    color: #b9c2d4;
+}
+
+#eq .nm {
+    color: #e6ebf5;
+    font-weight: 600;
+    display: block;
+    margin-bottom: 2px;
+}
+
+#eq .ds {
+    color: #7f8899;
+    font-size: 12px;
+    margin-top: 6px;
+    display: block;
+    line-height: 1.5;
+}
+

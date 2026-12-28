@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Vector3Tuple } from '../math';
+import type { Vector3Tuple } from '../attractors/integration';
 
 export class ParticleBounds {
     readonly box = new THREE.Box3();

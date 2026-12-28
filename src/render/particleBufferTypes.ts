@@ -1,8 +1,8 @@
 import type * as THREE from 'three';
-import type { Vector3Tuple } from '../math';
-import type { CustomPalette, PaletteSelection } from '../palettes';
-import type { TrajectoryMode } from '../parameters';
-import type { TrajectoryObjects } from '../trajectoryRendering';
+import type { Vector3Tuple } from '../attractors/integration';
+import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
+import type { TrajectoryMode } from '../parameters/schema';
+import type { TrajectoryObjects } from '../simulation/trajectory';
 
 export interface Particle extends TrajectoryObjects {
     geometry: THREE.BufferGeometry;

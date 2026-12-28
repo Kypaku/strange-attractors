@@ -1,0 +1,23 @@
+html,
+body,
+#app {
+    margin: 0;
+    height: 100%;
+    overflow: hidden;
+}
+
+body {
+    background: #05070a;
+    color: #d7dce5;
+    font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+}
+
+canvas {
+    display: block;
+}
+
+.scene-host {
+    position: fixed;
+    inset: 0;
+}
+

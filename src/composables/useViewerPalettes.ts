@@ -4,12 +4,12 @@ import {
     importCustomPalette,
     loadCustomPalettes,
     saveCustomPalettes,
-} from '../palettes/customPalettes';
+} from '../palettes/custom';
 import {
     customPaletteSelection,
     DEFAULT_PALETTE,
-} from '../palettes';
-import type { CustomPalette, PaletteSelection } from '../palettes';
+} from '../palettes/catalog';
+import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
 
 export interface PaletteUpdate {
     palettes: CustomPalette[];

@@ -1,7 +1,7 @@
 import type { Ref } from 'vue';
-import type { AttractorKey, AttractorParameters } from '../attractors';
-import { findCustomPalette } from '../palettes/customPalettes';
-import type { CustomPalette, PaletteSelection } from '../palettes';
+import type { AttractorKey, AttractorParameters } from '../attractors/definitions';
+import { findCustomPalette } from '../palettes/custom';
+import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
 import type {
     AttractorParameterValues,
     TrajectoryMode,
@@ -9,10 +9,10 @@ import type {
     ViewerView,
     VisibleGraphs,
     VisibleProjections,
-} from '../parameters';
-import type { AttractorSimulation } from '../simulation';
+} from '../parameters/schema';
+import type { AttractorSimulation } from '../simulation/engine';
 import type { PaletteUpdate } from './useViewerPalettes';
-import type { PolynomialStart } from '../equation/polynomial';
+import type { PolynomialStart } from '../attractors/equation/polynomial';
 
 interface ParameterRefs {
     attractor: Ref<AttractorKey>;

@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import type { AttractorKey } from './attractors';
-import ControlPanel from './components/ControlPanel.vue';
+import type { AttractorKey } from './attractors/definitions';
+import ControlPanel from './components/controls/ControlPanel.vue';
 import { useParameterApplication } from './composables/useParameterApplication';
 import { useSettings } from './composables/useSettings';
 import { useViewerControls } from './composables/useViewerControls';
 import { useViewerPalettes } from './composables/useViewerPalettes';
 import { useViewerParameters } from './composables/useViewerParameters';
-import { t } from './i18n';
-import { downloadParameters } from './parameterFiles';
-import { loadParameters, saveParameters } from './parameterStorage';
-import type { AttractorParameterValues, TrajectoryMode, ViewerView, VisibleGraphs, VisibleProjections } from './parameters';
-import { AttractorSimulation, type SimulationDiagnostic } from './simulation';
-import type { PolynomialStart } from './equation/polynomial';
+import { t } from './i18n/index';
+import { downloadParameters } from './parameters/files';
+import { loadParameters, saveParameters } from './parameters/storage';
+import type { AttractorParameterValues, TrajectoryMode, ViewerView, VisibleGraphs, VisibleProjections } from './parameters/schema';
+import { AttractorSimulation, type SimulationDiagnostic } from './simulation/engine';
+import type { PolynomialStart } from './attractors/equation/polynomial';
 
 const { settings, setAutostart, setLanguage, setFrameRateLimit } = useSettings();
 const initialParameters = loadParameters();
