@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
+import { parseNumberInput } from './numberInput';
 
 const props = defineProps<{
     id: string;
@@ -47,12 +48,8 @@ function formatValue(): string {
 }
 
 function parseDraft(): number | null {
-    const normalized = draft.value.trim().replace(',', '.');
-    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) {
-        return null;
-    }
-    const value = Number(normalized);
-    return Number.isFinite(value) && props.isValid(value) ? value : null;
+    const value = parseNumberInput(draft.value);
+    return value !== null && props.isValid(value) ? value : null;
 }
 
 function restore(): void {

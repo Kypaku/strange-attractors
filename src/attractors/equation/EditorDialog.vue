@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref } from 'vue';
+import { parseNumberInput } from '../../components/controls/numberInput';
 import { ATTRACTORS } from '../definitions';
 import type { AttractorParameters } from '../definitions';
 import { t } from '../../i18n/index';
@@ -15,6 +16,8 @@ import {
     rosslerPolynomial,
 } from './polynomial';
 import { useCoefficientDraft } from './draft';
+import EquationRow from './EquationRow.vue';
+import InlineNumberField from './InlineNumberField.vue';
 
 const props = defineProps<{
     parameters: AttractorParameters;
@@ -30,6 +33,8 @@ const trigger = ref<HTMLButtonElement | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
 const coefficientDraft = useCoefficientDraft(props.parameters);
 const draft = coefficientDraft.draft;
+const negative = coefficientDraft.negative;
+const active = coefficientDraft.active;
 const draftStart = ref<string[]>([]);
 let pointerStartedOnBackdrop = false;
 
@@ -66,13 +71,7 @@ function isBackdrop(event: MouseEvent | PointerEvent): boolean {
 }
 
 function parse(value: string): number | null {
-    const normalized = value.trim().replace(',', '.');
-    if (!normalized) return 0;
-    if (!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) {
-        return null;
-    }
-    const number = Number(normalized);
-    return Number.isFinite(number) ? number : null;
+    return value.trim() ? parseNumberInput(value) : 0;
 }
 
 function invalid(value: string): boolean {
@@ -162,56 +161,36 @@ function fillFrom(event: Event): void {
             </select>
             <button type="button" @click="coefficientDraft.clear">{{ t('Clear') }}</button>
         </div>
-        <div class="equation-table-wrap">
-            <table class="equation-table">
-                <thead>
-                    <tr>
-                        <th scope="col">{{ t('Term') }}</th>
-                        <th scope="col">dx/dt</th>
-                        <th scope="col">dy/dt</th>
-                        <th scope="col">dz/dt</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <template v-for="(term, termIndex) in POLYNOMIAL_TERMS" :key="term.key">
-                        <tr
-                            v-if="termIndex === 0 || term.degree !== POLYNOMIAL_TERMS[termIndex - 1].degree"
-                            class="equation-degree"
-                        >
-                            <th colspan="4">{{ t('Degree') }} {{ term.degree }}</th>
-                        </tr>
-                        <tr>
-                            <th scope="row">{{ term.label }}</th>
-                            <td v-for="(axis, axisIndex) in POLYNOMIAL_AXES" :key="axis">
-                                <input
-                                    v-model="draft[termIndex][axisIndex]"
-                                    type="text"
-                                    inputmode="decimal"
-                                    :aria-label="`${term.label}, ${axis}/dt`"
-                                    :aria-invalid="invalid(draft[termIndex][axisIndex])"
-                                    :class="{ invalid: invalid(draft[termIndex][axisIndex]) }"
-                                    @focus="coefficientDraft.focus(termIndex, axisIndex)"
-                                    @input="coefficientDraft.input(termIndex, axisIndex)"
-                                    @blur="coefficientDraft.blur(termIndex, axisIndex)"
-                                >
-                            </td>
-                        </tr>
-                    </template>
-                </tbody>
-            </table>
+        <div class="equation-editor">
+            <EquationRow
+                v-for="(axis, axisIndex) in POLYNOMIAL_AXES"
+                :key="axis"
+                :axis="axis"
+                :axis-index="axisIndex"
+                :draft="draft"
+                :negative="negative"
+                :active="active"
+                @input="coefficientDraft.input"
+                @focus="coefficientDraft.focus"
+                @blur="coefficientDraft.blur"
+                @toggle-sign="coefficientDraft.toggleSign"
+                @remove="coefficientDraft.remove"
+                @add="coefficientDraft.add"
+            />
         </div>
         <div class="equation-start">
             <span>{{ t('Start point') }}</span>
-            <label v-for="(axis, index) in ['x0', 'y0', 'z0']" :key="axis">
-                {{ axis }}
-                <input
-                    v-model="draftStart[index]"
-                    type="text"
-                    inputmode="decimal"
-                    :aria-label="axis"
-                    :aria-invalid="invalid(draftStart[index])"
-                    :class="{ invalid: invalid(draftStart[index]) }"
-                >
+            <label
+                v-for="(axis, index) in ['x₀', 'y₀', 'z₀']"
+                :key="axis"
+            >
+                <span>{{ axis }} =</span>
+                <InlineNumberField
+                    :value="draftStart[index]"
+                    :label="axis"
+                    :invalid="invalid(draftStart[index])"
+                    @input="draftStart[index] = $event"
+                />
             </label>
         </div>
         <div class="equation-actions">

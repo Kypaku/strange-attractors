@@ -19,9 +19,9 @@
 }
 
 .equation-dialog {
-    width: min(650px, calc(100vw - 24px));
+    width: min(720px, calc(100vw - 24px));
     max-height: calc(100vh - 24px);
-    overflow: hidden;
+    overflow: auto;
 }
 
 .equation-tools {
@@ -36,56 +36,69 @@
     padding: 8px 12px;
 }
 
-.equation-table-wrap {
-    max-height: 52vh;
-    overflow: auto;
+.equation-editor {
+    display: grid;
+    gap: 12px;
+    padding: 16px 14px;
     border-block: 1px solid #222a3a;
 }
 
-.equation-table {
-    width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    table-layout: fixed;
-}
-
-.equation-table th,
-.equation-table td {
+.equation-line {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    align-items: baseline;
     min-width: 0;
-    padding: 4px;
-    border-bottom: 1px solid #1d2432;
-    text-align: center;
+    font-size: 16px;
+    line-height: 1.8;
 }
 
-.equation-table th:first-child {
-    width: 48px;
+.equation-line__left {
+    white-space: nowrap;
+    color: #aab4c7;
+    font-variant-numeric: tabular-nums;
 }
 
-.equation-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: #131925;
+.equation-expression {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 3px 6px;
+    min-width: 0;
 }
 
-.equation-table tbody th {
+.equation-term {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.equation-term__sign,
+.equation-term__remove,
+.equation-add-term {
+    border-color: transparent;
+    background: transparent;
     color: #9aa5b8;
-    font-weight: 500;
 }
 
-.equation-table .equation-degree th {
-    padding: 3px 8px;
-    background: #0d121c;
-    color: #7f9ee5;
-    text-align: left;
+.equation-term__sign {
+    width: 18px;
+    height: 24px;
+    padding: 0;
+    font-size: 15px;
 }
 
-.equation-table input,
-.equation-start input {
+.equation-term__sign--first {
+    width: 12px;
+    margin-left: -10px;
+}
+
+.equation-number {
     box-sizing: border-box;
-    width: 100%;
-    min-width: 0;
-    padding: 5px 6px;
+    max-width: 100%;
+    min-width: 3.5ch;
+    padding: 3px 5px;
     border: 1px solid #2a3245;
     border-radius: 5px;
     outline: 0;
@@ -93,17 +106,55 @@
     color: #d7dce5;
     font: inherit;
     font-variant-numeric: tabular-nums;
+    line-height: 1.25;
 }
 
-.equation-table input:focus,
-.equation-start input:focus {
+.equation-number:focus {
     border-color: #5b8cff;
 }
 
-.equation-table input.invalid,
-.equation-start input.invalid {
+.equation-number.invalid {
     border-color: #ef6d6d;
     background: #251319;
+}
+
+.equation-term__dot {
+    color: #7f899a;
+}
+
+.equation-term__remove {
+    width: 20px;
+    height: 24px;
+    padding: 0;
+    opacity: 0;
+    font-size: 17px;
+}
+
+.equation-term:hover .equation-term__remove,
+.equation-term:focus-within .equation-term__remove {
+    opacity: 1;
+}
+
+.equation-term__sign:focus-visible,
+.equation-term__remove:focus-visible,
+.equation-add-term:focus-visible {
+    outline: 2px solid #5b8cff;
+    outline-offset: 0;
+}
+
+.equation-add-term {
+    padding: 1px 4px;
+    color: #8eadf2;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.equation-add-term:hover {
+    color: #c2d2ff;
+}
+
+.equation-zero {
+    color: #9aa5b8;
 }
 
 .equation-start {
@@ -115,6 +166,9 @@
 }
 
 .equation-start label {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
     min-width: 0;
     color: #9aa5b8;
     font-size: 12px;
@@ -129,6 +183,37 @@
 .equation-actions .primary {
     background: #294b94;
     border-color: #4168b7;
+}
+
+.equation-term-picker {
+    width: min(300px, calc(100vw - 32px));
+    max-height: min(520px, calc(100vh - 32px));
+    overflow: auto;
+}
+
+.equation-term-picker__content {
+    display: grid;
+    gap: 12px;
+    padding: 12px 14px 16px;
+}
+
+.equation-term-picker__group h3 {
+    margin: 0 0 6px;
+    color: #9aa5b8;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.equation-term-picker__group > div {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.equation-term-picker__term {
+    min-width: 34px;
+    padding: 5px 8px;
+    font-family: inherit;
 }
 
 @media (max-width: 700px) {
@@ -146,5 +231,32 @@
 
     .equation-start > span {
         grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 400px) {
+    .equation-dialog {
+        width: calc(100vw - 16px);
+        max-height: calc(100vh - 16px);
+    }
+
+    .equation-editor {
+        padding-inline: 10px;
+    }
+
+    .equation-line {
+        grid-template-columns: 48px minmax(0, 1fr);
+        font-size: 15px;
+    }
+
+    .equation-start,
+    .equation-actions {
+        padding-inline: 10px;
+    }
+}
+
+@media (hover: none) {
+    .equation-term__remove {
+        opacity: 1;
     }
 }
