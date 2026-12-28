@@ -204,7 +204,7 @@ const ru: Record<string, string> = {
     'Remove parameter': 'Удалить параметр',
     'From': 'От',
     'To': 'До',
-    'Course': 'Курс',
+    'Course': 'Ход изменения',
     'One way': 'В одну сторону',
     'There and back': 'Туда и обратно',
     'Smooth acceleration and braking': 'Плавное ускорение и торможение',

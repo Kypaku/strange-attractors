@@ -13,7 +13,10 @@ import type { StillRenderSource } from '../stillTypes';
 import {
     createFrameCamera,
     fitFrameCameraToChunks,
+    fitFrameCameraToTemporalSamples,
+    sampleTemporalFitChunks,
 } from './frameCamera';
+import type { TemporalFitSample } from './frameCamera';
 import { WideLines } from './wideLines';
 
 const BACKGROUND = new THREE.Color(0x05070a);
@@ -119,6 +122,31 @@ export class DensityCanvas {
         if (!target) return;
         this.initialPosition.copy(this.camera.position);
         this.initialTarget.copy(target);
+    }
+
+    fitCameraToTemporalSamples(samples: TemporalFitSample[]): void {
+        if (!this.settings.fitForTurns) return;
+        const target = fitFrameCameraToTemporalSamples(
+            this.camera,
+            this.initialTarget,
+            this.source.camera,
+            samples,
+        );
+        if (!target) return;
+        this.initialPosition.copy(this.camera.position);
+        this.initialTarget.copy(target);
+    }
+
+    sampleCameraFitChunks(
+        chunks: DensityChunk[],
+        turns: number[],
+    ): DensityChunk {
+        return sampleTemporalFitChunks(
+            this.camera,
+            this.initialTarget,
+            chunks,
+            turns,
+        );
     }
 
     beginFrame(): void {

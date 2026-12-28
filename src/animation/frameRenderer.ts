@@ -1,6 +1,7 @@
 import { ATTRACTORS } from '../attractors/definitions';
 import { DensityCanvas } from '../render/helpers/densityCanvas';
 import type { DensityChunk } from '../render/helpers/densityCanvas';
+import type { TemporalFitSample } from '../render/helpers/frameCamera';
 import {
     STILL_CHUNK_POINTS,
     StillIntegrator,
@@ -13,7 +14,6 @@ import {
 } from './parameters/changes';
 import {
     integrateWholeAttractor,
-    sampleFitChunks,
 } from './parameters/wholeAttractor';
 import type { AnimationSettings } from './settings';
 import {
@@ -29,7 +29,7 @@ import {
 } from './types';
 
 const MAX_WORK_MS = 18;
-const FIT_SAMPLES = 9;
+const FIT_SAMPLES = 49;
 const EXPOSURE_SAMPLES = 5;
 
 export class AnimationFrameRenderer {
@@ -231,20 +231,73 @@ export class AnimationFrameRenderer {
     private async prepareFit(
         onProgress?: (percent: number) => void,
     ): Promise<void> {
-        const fit: DensityChunk[] = [];
+        const fit: TemporalFitSample[] = [];
+        const moving = this.moving
+            ? new MovingParticles(
+                this.source,
+                this.settings,
+                () => this.cancelled,
+            )
+            : undefined;
+        if (moving) {
+            const initialSource = {
+                ...this.source,
+                parameters: this.parametersAt(0),
+            };
+            await moving.prepare(
+                initialSource,
+                index => this.drawing.particleRgb(index),
+            );
+        }
         for (let sample = 0; sample < FIT_SAMPLES; sample++) {
             const progress = sample / (FIT_SAMPLES - 1);
-            const whole = await integrateWholeAttractor(
-                this.source,
-                this.parametersAt(progress),
-                this.settings,
-                index => this.drawing.particleRgb(index),
-                () => this.cancelled,
+            const previous = Math.max(0, (sample - 1) / (FIT_SAMPLES - 1));
+            const next = Math.min(1, (sample + 1) / (FIT_SAMPLES - 1));
+            let chunks: DensityChunk[];
+            if (moving) {
+                await moving.advanceTo(
+                    this.source,
+                    motionStepsAt(
+                        progress * this.settings.duration,
+                        this.settings.speed,
+                    ),
+                    step => this.parametersAt(parameterFrameProgress(
+                        step,
+                        motionStepsAt(
+                            this.settings.duration,
+                            this.settings.speed,
+                        ),
+                    )),
+                );
+                chunks = moving.chunks();
+                chunks.push({
+                    points: moving.heads(),
+                    colors: new Float32Array(moving.heads().length),
+                    length: this.settings.particles,
+                });
+            } else {
+                const whole = await integrateWholeAttractor(
+                    this.source,
+                    this.parametersAt(progress),
+                    this.settings,
+                    index => this.drawing.particleRgb(index),
+                    () => this.cancelled,
+                );
+                chunks = whole.chunks;
+            }
+            const turns = [previous, progress, next].map(
+                value => cameraTurnsAt(
+                    value * this.settings.duration,
+                    this.settings,
+                ),
             );
-            fit.push(sampleFitChunks(whole.chunks));
+            fit.push({
+                chunks: [this.drawing.sampleCameraFitChunks(chunks, turns)],
+                turns,
+            });
             onProgress?.(Math.round((sample + 1) / FIT_SAMPLES * 60));
         }
-        this.drawing.fitCameraToChunks(fit);
+        this.drawing.fitCameraToTemporalSamples(fit);
         if (this.moving) {
             onProgress?.(100);
         }

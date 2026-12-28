@@ -49,43 +49,6 @@ export async function integrateWholeAttractor(
     };
 }
 
-export function sampleFitChunks(chunks: DensityChunk[]): DensityChunk {
-    const minimum = [Infinity, Infinity, Infinity];
-    const maximum = [-Infinity, -Infinity, -Infinity];
-    for (const chunk of chunks) {
-        for (let index = 0; index < chunk.length; index++) {
-            const offset = index * 3;
-            for (let axis = 0; axis < 3; axis++) {
-                minimum[axis] = Math.min(
-                    minimum[axis],
-                    chunk.points[offset + axis],
-                );
-                maximum[axis] = Math.max(
-                    maximum[axis],
-                    chunk.points[offset + axis],
-                );
-            }
-        }
-    }
-    if (!Number.isFinite(minimum[0]) || !Number.isFinite(maximum[0])) {
-        return {
-            points: new Float32Array(),
-            colors: new Float32Array(),
-            length: 0,
-        };
-    }
-    const points = Array.from({ length: 8 }, (_, corner) => [
-        corner & 1 ? maximum[0] : minimum[0],
-        corner & 2 ? maximum[1] : minimum[1],
-        corner & 4 ? maximum[2] : minimum[2],
-    ]).flat();
-    return {
-        points: new Float32Array(points),
-        colors: new Float32Array(points.length),
-        length: 8,
-    };
-}
-
 function measureInvalidRatio(integrator: StillIntegrator): number {
     return integrator.invalidSteps / Math.max(1, integrator.integratedSteps);
 }
