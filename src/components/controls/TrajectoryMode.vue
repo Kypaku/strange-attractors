@@ -4,6 +4,7 @@ import type { TrajectoryMode } from '../../parameters/schema';
 
 defineProps<{
     modelValue: TrajectoryMode;
+    name: string;
 }>();
 
 const emit = defineEmits<{
@@ -21,7 +22,7 @@ function inputTrajectory(event: Event): TrajectoryMode {
         <label>
             <input
                 type="radio"
-                name="trajectory"
+                :name="name"
                 value="lines"
                 :checked="modelValue === 'lines'"
                 @change="emit('update:modelValue', inputTrajectory($event))"
@@ -31,7 +32,7 @@ function inputTrajectory(event: Event): TrajectoryMode {
         <label>
             <input
                 type="radio"
-                name="trajectory"
+                :name="name"
                 value="points"
                 :checked="modelValue === 'points'"
                 @change="emit('update:modelValue', inputTrajectory($event))"

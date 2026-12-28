@@ -128,6 +128,7 @@ void [button, dialog, sizeSelect, preview];
                 />
 
                 <TrajectoryControl
+                    name="render-trajectory"
                     :model-value="settings.trajectory"
                     @update:model-value="settings.trajectory = $event"
                 />

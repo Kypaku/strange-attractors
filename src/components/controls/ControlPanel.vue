@@ -149,7 +149,7 @@ const dimensions = computed(() =>
             @delete="emit('deleteCustomPalette', $event)"
         />
 
-        <TrajectoryControl :model-value="trajectory"
+        <TrajectoryControl name="panel-trajectory" :model-value="trajectory"
                            @update:model-value="emit('update:trajectory', $event)"
         />
 

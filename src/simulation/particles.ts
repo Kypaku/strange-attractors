@@ -214,6 +214,7 @@ export class ParticleBuffers {
             return false;
         }
         this.adoptBuffers(next.particles, next.head);
+        this.updateColors();
         return true;
     }
     configure(options: ParticleBufferOptions): void {
@@ -429,7 +430,6 @@ export class ParticleBuffers {
         return true;
     }
 
-    // Градиент вдоль хвоста: старые точки темнее, новые ярче
     private updateColors(): void {
         for (let index = 0; index < this.particles.length; index++) {
             const particle = this.particles[index];
