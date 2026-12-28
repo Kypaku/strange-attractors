@@ -22,11 +22,13 @@ interface PlotGridOptions {
     rightLabelClearance?: number;
 }
 
+// Деления кратны шагу в настоящих координатах, а не относительно начала отсчёта.
 function ticks(axis: PlotAxis): [number, number] {
-    const first = Math.ceil(axis.minimum / axis.step) * axis.step;
+    const { minimum, maximum, origin, step } = axis;
+    const first = Math.ceil((minimum + origin) / step) * step - origin;
     const last = Math.floor(
-        (axis.maximum + axis.step * 0.001) / axis.step,
-    ) * axis.step;
+        (maximum + origin + step * 0.001) / step,
+    ) * step - origin;
     return [first, last];
 }
 
@@ -85,7 +87,7 @@ function drawVerticalAxis(
     context.textAlign = 'right';
     for (
         let value = first;
-        value <= last;
+        value <= last + axis.step * 0.001;
         value += axis.step
     ) {
         const y = top + height

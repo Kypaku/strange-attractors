@@ -13,7 +13,9 @@ export function niceStep(range: number, targetTicks: number): number {
 }
 
 export function tickText(value: number, step: number): string {
-    const absolute = Math.abs(value);
+    // Погрешность сложения не должна превращать ноль в 1.2e-15 или -0.
+    const tick = Math.abs(value) < step * 1e-6 ? 0 : value;
+    const absolute = Math.abs(tick);
     if ((absolute !== 0 && absolute < 0.001) || absolute >= 100000) {
         const decimals = Math.min(
             15,
@@ -22,9 +24,9 @@ export function tickText(value: number, step: number): string {
                 Math.ceil(Math.log10(absolute / Math.abs(step))),
             ),
         );
-        const [mantissa, exponent] = value.toExponential(decimals).split('e');
+        const [mantissa, exponent] = tick.toExponential(decimals).split('e');
         return `${Number(mantissa)}e${exponent}`;
     }
     const decimals = Math.max(0, Math.min(6, -Math.floor(Math.log10(step))));
-    return value.toFixed(decimals);
+    return tick.toFixed(decimals);
 }
