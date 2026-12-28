@@ -3,10 +3,10 @@ message: "If you use this software, please cite it as below."
 type: software
 title: "SA2027: Strange Attractors Explorer"
 abstract: >-
-  An interactive WebGL viewer for three-dimensional strange attractors with
-  live trajectories, 2D projections, coordinate-time graphs, editable
-  polynomial systems, custom palettes, local parameter files, and off-screen
-  PNG rendering in a browser.
+  An interactive WebGL viewer for strange attractors with live trajectories,
+  3D, 2D, and coordinate-time views, editable polynomial equations in any
+  dimension from 2D, custom palettes, parameter files and links, PNG stills,
+  and MP4 or WebM videos with optional parameter changes.
 authors:
   - given-names: Andrey
     family-names: Kypaku

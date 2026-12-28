@@ -2,25 +2,42 @@
 
 [Open SA2027 in the browser](https://kypaku.github.io/pages/sa2027/)
 
-![A colourful three-dimensional Lorenz attractor rendered by SA2027](public/screen1.jpg)
+[![Lorenz attractor changing from rho 28 to 60 and back](docs/images/lorenz-rho-animation.webp)](https://kypaku.github.io/pages/sa2027/#v=1&a=lorenz)
 
-SA2027 is a Vue 3, TypeScript, and three.js viewer for deterministic chaotic
-systems. It runs entirely in the browser: no account, backend, or downloaded
-dataset is required.
+SA2027 is a browser viewer for strange attractors. It uses Vue 3, TypeScript,
+and three.js to calculate and show live trajectories.
+
+## Examples
+
+| Example | What it shows |
+| --- | --- |
+| [![Lorenz attractor](docs/images/lorenz.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=lorenz) | The classic Lorenz system with its default parameters. |
+| [![Lorenz attractor with rho 50](docs/images/lorenz-rho50.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=lorenz&rho=50) | Changing ρ from 28 to 50 makes the wings taller and the orbit denser. |
+| [![Thomas attractor](docs/images/thomas.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=thomas&palette=ocean) | The cyclic Thomas system in the Ocean palette. |
+| [![Lorenz projections in 2D](docs/images/lorenz-2d.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=lorenz&view=2d&palette=forest) | Lorenz shown as the xy, xz, and yz projections. |
+| [![Four-dimensional hyperchaotic Rössler system](docs/images/rossler-4d.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=custom&dims=4&start=-10%2C-6%2C0%2C10&eq=dw_w%3A0.05%3Bdw_z%3A-0.5%3Bdx_y%3A-1%3Bdx_z%3A-1%3Bdy_w%3A1%3Bdy_x%3A1%3Bdy_y%3A0.25%3Bdz_one%3A3%3Bdz_xz%3A1&axes=xzw) | The 4D hyperchaotic Rössler preset, drawn on the x, z, and w axes. |
+| [![Aizawa attractor in a custom palette](docs/images/custom-palette.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=aizawa&palette=custom&pname=Release+palette&pmode=gradient&pcolors=%23ff4f77%2C%23ffb21a%2C%23dfff4f%2C%234fffaa%2C%2324e7ff%2C%234f9fff%2C%23a855ff%2C%23ff7ad9) | Aizawa with an eight-colour custom gradient named “Release palette.” |
 
 ## Features
 
-- Lorenz, Rössler, Aizawa, Thomas, and Halvorsen attractors.
-- An editable cubic polynomial differential system with a configurable start
-  point.
-- Adjustable equation parameters, integration step, particle count, tail
-  length, frame rate, colours, and camera view.
-- Animated 3D line or point trajectories, a coordinate grid, 2D projections,
-  and 1D coordinate-versus-time graphs.
-- Built-in and editable custom palettes, with English and Russian interfaces.
-- JSON parameter export/import and local browser persistence.
-- Off-screen high-resolution PNG rendering with presets and custom dimensions.
-- Frame-by-frame MP4 or WebM animation videos with preview and custom sizes.
+- Five built-in systems: Lorenz, Rössler, Aizawa, Thomas, and Halvorsen.
+- Custom cubic polynomial equations from 2D upward. The dimension selector
+  offers 2D to 6D, then “Other” for a custom count.
+- 3D views, 2D projections, and 1D coordinate-time graphs. Systems with more
+  than three dimensions let you choose the three displayed axes.
+- Adjustable parameters, integration step, particles, tail, and speed.
+  “Maximum” runs as fast as the browser can.
+- Built-in and custom palettes, line or point trajectories, a camera grid, and
+  camera rotation.
+- Large PNG stills with line or point trajectories.
+- Videos of moving particles or the whole attractor. A video can change
+  parameters along a one-way or round-trip course. The browser encodes WebM
+  or MP4, depending on codec support.
+- Copyable links carry the displayed system and most viewer settings. Parameters
+  can also be saved to and loaded from JSON files.
+- English and Russian interfaces.
+
+Numerical inputs have no upper limit. Very large values can freeze the tab.
 
 ## Run locally
 
@@ -38,26 +55,28 @@ The Vite base is relative, so the build also runs from a nested folder.
 ## How it is calculated
 
 Every trajectory advances with the classical fourth-order Runge-Kutta method
-(RK4). The default step is `dt = 0.005`; the controls allow a different positive
-step. Systems start at the point declared by their attractor definition.
-Additional particles use deterministic offsets: `0.8 * index * 0.004`,
-`index * 0.004`, and `0.6 * index * 0.004`.
+(RK4). The default step is `dt = 0.005`. Systems start at the point declared by
+their definition.
 
-Live 3D positions, particle heads, colours, and tail gradients use
-`Float32Array` buffers. Coordinate graph data and simulation time use
-`Float64Array` buffers. Still-render point, colour, and head buffers are also
-32-bit; each particle discards 2,000 transient integration steps before its
-requested points are collected. A still render uses the selected system's start
-point, parameters, step, camera, and palette.
+Additional particles use deterministic offsets: `0.8 * index * 0.004`,
+`index * 0.004`, and `0.6 * index * 0.004` for x, y, and z. For coordinate 4
+and above, the coefficient is `0.5 + (coordinate % 3) * 0.1`. Still rendering
+discards 2,000 transient integration steps for each particle, then collects
+the requested points.
 
 ## Browser storage
 
-The app stores current viewer parameters, application settings, custom
-palettes, and the last still-render settings in `localStorage`. Parameter files
-can also be saved and loaded explicitly as JSON. Parameters and palettes stay
-in the browser; there is no server-side storage. The published page counts
-visits with Yandex Metrika through a site-only snippet added by the release
-script; a local copy has no visit counter.
+The app stores viewer parameters, application and export settings, and custom
+palettes in `localStorage`. Parameter files can also be saved and loaded as
+JSON. Parameters and palettes stay in the browser; there is no server-side
+storage.
+
+A link carries its parameters in the part after `#`. That fragment is not sent
+to the server. Opening a link does not overwrite your stored viewer settings
+until you change a viewer parameter.
+
+The published page counts visits with Yandex Metrika through a site-only
+snippet added by the release script; a local copy has no visit counter.
 
 ## Citation
 
@@ -67,5 +86,5 @@ into the production build.
 ## Licence
 
 SA2027 is MIT licensed; see [LICENSE](LICENSE). The build creates
-`THIRD-PARTY-LICENSES.txt` in the production output with the full licences for
-three.js, Vue, and Vue's runtime packages.
+`THIRD-PARTY-LICENSES.txt` with the full licences for three.js, Vue, Vue's
+runtime packages, and Mediabunny. Mediabunny is licensed under MPL-2.0.

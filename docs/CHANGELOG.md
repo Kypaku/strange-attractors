@@ -2,7 +2,14 @@
 
 ## 0.1.0 — 2026-12-28
 
-- Prepare SA2027 for release at `https://kypaku.github.io/pages/sa2027/`.
-- Add publication metadata, a generated Lorenz favicon, a rendered preview
-  image, citation metadata, and bundled third-party licences.
-- Add repeatable GitHub Actions, site release, and Zenodo draft workflows.
+- Explore five built-in systems and custom polynomial equations from 2D to
+  larger systems.
+- Switch among 3D, 2D projections, and coordinate-time graphs, and choose axes
+  for higher-dimensional systems.
+- Change simulation parameters, speed, particles, tails, trajectories, and
+  colours live.
+- Create custom palettes and save or load complete parameter files.
+- Share the current viewer parameters with a link.
+- Render large PNG stills and create WebM or MP4 videos of particles or whole
+  attractors, with optional parameter changes.
+- Use the interface in English or Russian.
