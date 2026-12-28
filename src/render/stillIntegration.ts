@@ -53,8 +53,11 @@ export class StillIntegrator {
     private readonly colors = new Float32Array(STILL_CHUNK_POINTS * 3);
     private particle = 0;
     private step = 0;
+    private attempts = 0;
     private completed = 0;
     private readonly total: number;
+    invalidSteps = 0;
+    integratedSteps = 0;
     readonly heads: Float32Array;
 
     constructor(
@@ -87,10 +90,13 @@ export class StillIntegrator {
         ) {
             const state = this.states[this.particle];
             rk4(state, this.derivative, source.parameters, source.dt);
+            this.attempts++;
+            this.integratedSteps++;
             if (
                 !isStateValid(state)
                 || !isStateRenderable(state, source.origin)
             ) {
+                this.invalidSteps++;
                 copyState(state, this.starts[this.particle]);
                 this.step = STILL_TRANSIT_STEPS;
             }
@@ -115,9 +121,10 @@ export class StillIntegrator {
                 absolute++;
             }
             this.step++;
-            if (this.step - STILL_TRANSIT_STEPS >= this.pointCount) {
+            if (this.attempts >= STILL_TRANSIT_STEPS + this.pointCount) {
                 this.particle++;
                 this.step = 0;
+                this.attempts = 0;
             }
         }
         this.completed = absolute;
@@ -125,7 +132,7 @@ export class StillIntegrator {
     }
 
     get progress(): number {
-        return this.completed / Math.max(1, this.total);
+        return Math.min(1, this.completed / Math.max(1, this.total));
     }
 
     get done(): boolean {

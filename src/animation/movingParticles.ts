@@ -9,6 +9,7 @@ import { projectState } from '../simulation/helpers/axes';
 import type { DensityChunk } from '../render/helpers/densityCanvas';
 import { createStillStarts } from '../render/stillIntegration';
 import type { StillRenderSource } from '../render/stillTypes';
+import type { AttractorParameters } from '../attractors/definitions';
 import { throwIfCancelled, yieldToBrowser } from './types';
 import type { AnimationSettings } from './settings';
 
@@ -27,6 +28,8 @@ const MAX_WORK_MS = 20;
 export class MovingParticles {
     private readonly particles: MovingParticle[];
     private step = 0;
+    private invalidSteps = 0;
+    private integratedSteps = 0;
 
     constructor(
         source: StillRenderSource,
@@ -78,14 +81,30 @@ export class MovingParticles {
         }
         const missing = this.particles.filter((particle) => particle.count === 0);
         if (missing.length > 0) {
-            await this.advanceSteps(source, this.settings.tail, missing);
+            await this.advanceSteps(
+                source,
+                this.settings.tail,
+                missing,
+                () => source.parameters,
+            );
         }
     }
 
-    async advanceTo(source: StillRenderSource, targetStep: number): Promise<void> {
+    async advanceTo(
+        source: StillRenderSource,
+        targetStep: number,
+        parametersAt: (step: number) => AttractorParameters,
+    ): Promise<void> {
+        this.invalidSteps = 0;
+        this.integratedSteps = 0;
         const delta = Math.max(0, targetStep - this.step);
-        await this.advanceSteps(source, delta);
+        await this.advanceSteps(source, delta, this.particles, parametersAt);
         this.step = targetStep;
+    }
+
+    get invalid(): boolean {
+        return this.integratedSteps > 0
+            && this.invalidSteps / this.integratedSteps > 0.8;
     }
 
     chunks(): DensityChunk[] {
@@ -125,18 +144,26 @@ export class MovingParticles {
     private async advanceSteps(
         source: StillRenderSource,
         steps: number,
-        particles = this.particles,
+        particles: MovingParticle[],
+        parametersAt: (step: number) => AttractorParameters,
     ): Promise<void> {
         const definition = ATTRACTORS[source.attractor];
         let workStarted = performance.now();
         for (const particle of particles) {
             for (let index = 0; index < steps; index++) {
                 throwIfCancelled(this.cancelled());
-                rk4(particle.state, definition.derivative, source.parameters, source.dt);
+                rk4(
+                    particle.state,
+                    definition.derivative,
+                    parametersAt(this.step + index),
+                    source.dt,
+                );
+                this.integratedSteps++;
                 if (
                     !isStateValid(particle.state)
                     || !isStateRenderable(particle.state, source.origin)
                 ) {
+                    this.invalidSteps++;
                     copyState(particle.state, particle.start);
                     particle.count = 0;
                 }

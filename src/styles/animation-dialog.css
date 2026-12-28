@@ -50,6 +50,117 @@
     min-width: 0;
 }
 
+.parameter-animation {
+    margin-top: 14px;
+    padding-top: 12px;
+    border-top: 1px solid #293143;
+}
+
+.parameter-animation__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.parameter-animation__heading h3 {
+    margin: 0;
+    font-size: 14px;
+}
+
+.parameter-animation__heading button,
+.parameter-animation__line-title button {
+    width: auto;
+    padding: 5px 9px;
+    font-size: 12px;
+}
+
+.parameter-animation__picker,
+.parameter-animation__line {
+    margin-top: 10px;
+    padding: 9px;
+    border: 1px solid #293143;
+    border-radius: 7px;
+    background: #101520;
+}
+
+.parameter-animation__picker > select {
+    width: 100%;
+    margin: 4px 0 8px;
+}
+
+.coefficient-picker {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+    margin-bottom: 8px;
+}
+
+.coefficient-picker label {
+    min-width: 0;
+    color: #8993a5;
+    font-size: 11px;
+}
+
+.coefficient-picker select {
+    width: 100%;
+    margin-top: 3px;
+}
+
+.parameter-animation__line-title {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 5px;
+}
+
+.parameter-animation__line-title strong {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.parameter-animation__line-title span {
+    color: #8fa7db;
+    font-size: 11px;
+}
+
+.parameter-animation__values {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.parameter-animation__check {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-top: 11px;
+    color: #aab3c3;
+    font-size: 12px;
+}
+
+.parameter-animation__check input {
+    width: auto;
+}
+
+.parameter-animation__preview {
+    margin-top: 12px;
+}
+
+.parameter-animation__preview-label {
+    display: flex;
+    justify-content: space-between;
+    color: #aab3c3;
+    font-size: 12px;
+}
+
+.parameter-animation__moment-range {
+    display: block;
+    width: 100%;
+    margin-top: 7px;
+}
+
 @media (min-width: 900px) {
     .animation-dialog {
         width: min(900px, calc(100vw - 32px));
@@ -84,6 +195,11 @@
 @media (max-width: 899px) {
     .animation-dialog__output {
         margin-top: 12px;
+    }
+
+    .parameter-animation__values {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0;
     }
 }
 

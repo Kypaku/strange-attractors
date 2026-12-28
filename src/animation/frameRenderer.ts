@@ -7,6 +7,14 @@ import {
 } from '../render/stillIntegration';
 import type { StillRenderSource } from '../render/stillTypes';
 import { MovingParticles } from './movingParticles';
+import {
+    animationParametersAt,
+    parameterFrameProgress,
+} from './parameters/changes';
+import {
+    integrateWholeAttractor,
+    sampleFitChunks,
+} from './parameters/wholeAttractor';
 import type { AnimationSettings } from './settings';
 import {
     animationFrameCount,
@@ -21,6 +29,8 @@ import {
 } from './types';
 
 const MAX_WORK_MS = 18;
+const FIT_SAMPLES = 9;
+const EXPOSURE_SAMPLES = 5;
 
 export class AnimationFrameRenderer {
     private readonly drawing: DensityCanvas;
@@ -29,6 +39,7 @@ export class AnimationFrameRenderer {
     private reference = 0.01;
     private prepared = false;
     private cancelled = false;
+    private invalidMoment: number | null = null;
 
     constructor(
         private readonly source: StillRenderSource,
@@ -57,19 +68,24 @@ export class AnimationFrameRenderer {
     async prepare(
         onProgress?: (percent: number) => void,
     ): Promise<void> {
+        if (!this.parameterAnimation().changes.length) {
+            await this.prepareUnchanged(onProgress);
+            return;
+        }
         if (this.settings.content === 'particles') {
+            const initialSource = {
+                ...this.source,
+                parameters: this.parametersAt(0),
+            };
             await this.moving!.prepare(
-                this.source,
+                initialSource,
                 (index) => this.drawing.particleRgb(index),
             );
-            onProgress?.(100);
+            await this.prepareFit(onProgress);
         } else {
-            await this.prepareWhole(onProgress);
+            await this.prepareChangingWhole(onProgress);
         }
         throwIfCancelled(this.cancelled);
-        this.drawing.fitCameraToChunks(
-            this.moving ? this.moving.chunks() : this.wholeChunks,
-        );
         await this.renderFrame(0, undefined);
         this.prepared = true;
     }
@@ -85,12 +101,41 @@ export class AnimationFrameRenderer {
             await this.moving.advanceTo(
                 this.source,
                 motionStepsAt(time, this.settings.speed),
+                (step) => {
+                    const durationSteps = motionStepsAt(
+                        this.settings.duration,
+                        this.settings.speed,
+                    );
+                    return this.parametersAt(
+                        parameterFrameProgress(step, durationSteps),
+                    );
+                },
             );
+            if (this.moving.invalid && this.invalidMoment === null) {
+                this.invalidMoment = time;
+            }
         }
         this.drawing.beginFrame();
-        const chunks = this.moving
-            ? this.moving.chunks()
-            : this.wholeChunks;
+        let chunks = this.moving ? this.moving.chunks() : this.wholeChunks;
+        if (
+            !this.moving
+            && this.parameterAnimation().changes.length > 0
+        ) {
+            const whole = await integrateWholeAttractor(
+                this.source,
+                this.parametersAt(this.frameProgress(frame)),
+                this.settings,
+                index => this.drawing.particleRgb(index),
+                () => this.cancelled,
+            );
+            chunks = whole.chunks;
+            if (
+                (whole.invalidRatio > 0.8 || whole.pointSpan < 1e-6)
+                && this.invalidMoment === null
+            ) {
+                this.invalidMoment = time;
+            }
+        }
         let workStarted = performance.now();
         for (const chunk of chunks) {
             for (const part of splitChunk(
@@ -109,9 +154,16 @@ export class AnimationFrameRenderer {
         }
         if (this.moving) this.drawing.drawHeads(this.moving.heads());
         this.reference = await this.drawing.endFrame(
-            this.prepared || frame > 0 ? this.reference : undefined,
+            this.prepared || frame > 0
+                || this.parameterAnimation().changes.length > 0
+                ? this.reference
+                : undefined,
         );
         onProgress?.(frame);
+    }
+
+    takeInvalidMoment(): number | null {
+        return this.invalidMoment;
     }
 
     cancel(): void {
@@ -154,6 +206,97 @@ export class AnimationFrameRenderer {
             }
             await yieldToBrowser();
         }
+    }
+
+    private async prepareUnchanged(
+        onProgress?: (percent: number) => void,
+    ): Promise<void> {
+        if (this.settings.content === 'particles') {
+            await this.moving!.prepare(
+                this.source,
+                index => this.drawing.particleRgb(index),
+            );
+            onProgress?.(100);
+        } else {
+            await this.prepareWhole(onProgress);
+        }
+        throwIfCancelled(this.cancelled);
+        this.drawing.fitCameraToChunks(
+            this.moving ? this.moving.chunks() : this.wholeChunks,
+        );
+        await this.renderFrame(0, undefined);
+        this.prepared = true;
+    }
+
+    private async prepareFit(
+        onProgress?: (percent: number) => void,
+    ): Promise<void> {
+        const fit: DensityChunk[] = [];
+        for (let sample = 0; sample < FIT_SAMPLES; sample++) {
+            const progress = sample / (FIT_SAMPLES - 1);
+            const whole = await integrateWholeAttractor(
+                this.source,
+                this.parametersAt(progress),
+                this.settings,
+                index => this.drawing.particleRgb(index),
+                () => this.cancelled,
+            );
+            fit.push(sampleFitChunks(whole.chunks));
+            onProgress?.(Math.round((sample + 1) / FIT_SAMPLES * 60));
+        }
+        this.drawing.fitCameraToChunks(fit);
+        if (this.moving) {
+            onProgress?.(100);
+        }
+    }
+
+    private async prepareChangingWhole(
+        onProgress?: (percent: number) => void,
+    ): Promise<void> {
+        await this.prepareFit(onProgress);
+        const references: number[] = [];
+        this.drawing.setCameraTurns(0);
+        for (let sample = 0; sample < EXPOSURE_SAMPLES; sample++) {
+            const whole = await integrateWholeAttractor(
+                this.source,
+                this.parametersAt(sample / (EXPOSURE_SAMPLES - 1)),
+                this.settings,
+                index => this.drawing.particleRgb(index),
+                () => this.cancelled,
+            );
+            await this.drawChunks(whole.chunks);
+            references.push(await this.drawing.endFrame());
+            onProgress?.(60 + Math.round((sample + 1) / EXPOSURE_SAMPLES * 40));
+        }
+        this.reference = Math.max(...references, 0.01);
+    }
+
+    private async drawChunks(chunks: DensityChunk[]): Promise<void> {
+        this.drawing.beginFrame();
+        for (const chunk of chunks) {
+            throwIfCancelled(this.cancelled);
+            this.drawing.draw(chunk);
+            await yieldToBrowser();
+        }
+    }
+
+    private parameterAnimation() {
+        return this.settings.parameterAnimations[this.source.attractor];
+    }
+
+    private parametersAt(progress: number) {
+        return animationParametersAt(
+            this.source.parameters,
+            this.parameterAnimation(),
+            progress,
+        );
+    }
+
+    private frameProgress(frame: number): number {
+        return parameterFrameProgress(
+            frame,
+            animationFrameCount(this.settings.duration, this.settings.fps),
+        );
     }
 }
 

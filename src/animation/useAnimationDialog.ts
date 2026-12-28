@@ -1,8 +1,29 @@
 import { computed, nextTick, reactive, ref, watch } from 'vue';
+import type {
+    AttractorKey,
+    AttractorParameters,
+} from '../attractors/definitions';
 import { t } from '../i18n';
 import type { TrajectoryMode } from '../parameters/schema';
 import type { StillRenderSource } from '../render/stillTypes';
 import { AnimationEncoder } from './encoder';
+import {
+    animationError,
+    finiteNumber,
+    formatFileSize,
+    positiveInteger,
+    positiveNumber,
+    previewSize,
+    waitForPreviewTime,
+} from './dialogHelpers';
+import {
+    animationParametersAt,
+    availableParameterSpecs,
+    isAvailableParameterKey,
+    parameterFrameProgress,
+    suggestedTarget,
+    type ParameterAnimation,
+} from './parameters/changes';
 import {
     AnimationFrameRenderer,
     isAnimationCancellation,
@@ -28,9 +49,6 @@ interface DialogOptions {
 
 type AnimationStatus = 'idle' | 'preparing' | 'previewing'
     | 'encoding' | 'cancelling' | 'done' | 'error';
-
-const PREVIEW_MAX_WIDTH = 480;
-const PREVIEW_MAX_HEIGHT = 300;
 
 export function useAnimationDialog(
     options: DialogOptions,
@@ -64,15 +82,22 @@ export function useAnimationDialog(
     const error = ref('');
     const result = ref<AnimationVideo | null>(null);
     const videoUrl = ref('');
+    const parameterAttractor = ref<AttractorKey>('lorenz');
+    const parameterValues = ref<AttractorParameters>({});
+    const previewFrame = ref(0);
+    const invalidMoment = ref<number | null>(null);
     const operationCancelled = ref(false);
     let renderer: AnimationFrameRenderer | null = null;
     let encoder: AnimationEncoder | null = null;
     let activeOperation = 0;
     let pointerStartedOnBackdrop = false;
+    let scrubRenderer: AnimationFrameRenderer | null = null;
+    let lastScrubFrame = -1;
 
     watch(settings, () => {
         saveAnimationSettings({ ...settings });
         if (status.value === 'done') resetResult();
+        discardScrub();
     }, { deep: true });
 
     const actualSize = computed(() => resolveAnimationSize(settings));
@@ -82,6 +107,19 @@ export function useAnimationDialog(
     const fileSize = computed(() =>
         formatFileSize(result.value?.blob.size ?? 0),
     );
+    const parameterAnimation = computed(
+        (): ParameterAnimation =>
+            settings.parameterAnimations[parameterAttractor.value],
+    );
+    const parameterSpecs = computed(() => availableParameterSpecs(
+        parameterAttractor.value,
+        parameterValues.value,
+    ));
+    const previewValues = computed(() => animationParametersAt(
+        parameterValues.value,
+        parameterAnimation.value,
+        parameterFrameProgress(previewFrame.value, totalAnimationFrames(settings)),
+    ));
 
     async function openDialog(): Promise<void> {
         if (!remembered) {
@@ -91,6 +129,7 @@ export function useAnimationDialog(
             settings.trajectory = options.trajectory;
             remembered = true;
         }
+        syncParameterSource();
         resetResult();
         dialog.value?.showModal();
         await nextTick();
@@ -113,6 +152,7 @@ export function useAnimationDialog(
     }
 
     async function run(kind: 'previewing' | 'encoding'): Promise<void> {
+        discardScrub();
         resetResult();
         const source = options.getSource();
         if (!source) {
@@ -153,6 +193,7 @@ export function useAnimationDialog(
             for (let index = 0; index < totalAnimationFrames(settings); index++) {
                 if (operationCancelled.value) break;
                 await renderer.renderFrame(index);
+                invalidMoment.value = renderer.takeInvalidMoment();
                 if (kind === 'encoding') await encoder!.addFrame(index);
                 if (kind === 'previewing') {
                     await waitForPreviewTime(index, started, settings.fps);
@@ -206,6 +247,7 @@ export function useAnimationDialog(
         operationCancelled.value = true;
         status.value = 'cancelling';
         renderer?.cancel();
+        scrubRenderer?.cancel();
         void encoder?.cancel();
         estimated.value = '';
         suspend(false);
@@ -231,6 +273,7 @@ export function useAnimationDialog(
         frame.value = 0;
         estimated.value = '';
         error.value = '';
+        invalidMoment.value = null;
     }
 
     function onClose(): void {
@@ -238,6 +281,7 @@ export function useAnimationDialog(
         cancel();
         renderer?.dispose();
         renderer = null;
+        discardScrub();
         suspend(false);
         resetResult();
         button.value?.focus();
@@ -260,6 +304,121 @@ export function useAnimationDialog(
             return;
         }
         settings[key] = value;
+    }
+
+    function syncParameterSource(): void {
+        const source = options.getSource();
+        if (!source) return;
+        parameterAttractor.value = source.attractor;
+        parameterValues.value = { ...source.parameters };
+        const validChanges = parameterAnimation.value.changes.filter(
+            change => isAvailableParameterKey(
+                source.attractor,
+                source.parameters,
+                change.key,
+            ),
+        );
+        if (validChanges.length !== parameterAnimation.value.changes.length) {
+            parameterAnimation.value.changes = validChanges;
+        }
+        previewFrame.value = 0;
+    }
+
+    function addParameter(key: string): void {
+        if (parameterAnimation.value.changes.some(change => change.key === key)) {
+            return;
+        }
+        const from = parameterValues.value[key] ?? 0;
+        const spec = parameterSpecs.value.find(item => item.key === key);
+        const to = spec
+            ? suggestedTarget(spec, from)
+            : from === 0
+                ? 0.1
+                : from * 1.25;
+        parameterAnimation.value.changes.push({ key, from, to });
+    }
+
+    function removeParameter(index: number): void {
+        parameterAnimation.value.changes.splice(index, 1);
+    }
+
+    function setParameterValue(
+        index: number,
+        key: 'from' | 'to',
+        value: number,
+    ): void {
+        const change = parameterAnimation.value.changes[index];
+        if (change && Number.isFinite(value)) change[key] = value;
+    }
+
+    function setParameterCourse(value: 'one-way' | 'round-trip'): void {
+        parameterAnimation.value.course = value;
+    }
+
+    function setParameterSmooth(value: boolean): void {
+        parameterAnimation.value.smooth = value;
+    }
+
+    function setPreviewFrame(value: number): void {
+        if (!Number.isFinite(value)) return;
+        previewFrame.value = Math.round(Math.min(
+            totalAnimationFrames(settings) - 1,
+            Math.max(0, value),
+        ));
+    }
+
+    async function seekPreview(frame: number): Promise<void> {
+        if (busy.value) return;
+        const source = options.getSource();
+        if (!source) return;
+        syncParameterSource();
+        setPreviewFrame(frame);
+        resetResult();
+        discardScrubIfRewinding(previewFrame.value);
+        status.value = 'previewing';
+        suspend(true);
+        try {
+            if (!scrubRenderer) {
+                scrubRenderer = new AnimationFrameRenderer(
+                    source,
+                    ...previewSize(resolveAnimationSize(settings)),
+                    { ...settings },
+                );
+                previewHost.value?.replaceChildren(scrubRenderer.canvas);
+                await scrubRenderer.prepare(value => {
+                    progress.value = value;
+                });
+            }
+            previewHost.value?.replaceChildren(scrubRenderer.canvas);
+            await scrubRenderer.renderFrame(previewFrame.value);
+            lastScrubFrame = previewFrame.value;
+            invalidMoment.value = scrubRenderer.takeInvalidMoment();
+            status.value = 'idle';
+        } catch (reason) {
+            if (isAnimationCancellation(reason)) {
+                status.value = 'idle';
+            } else {
+                error.value = animationError(reason);
+                status.value = 'error';
+            }
+            discardScrub();
+        } finally {
+            suspend(false);
+        }
+    }
+
+    function discardScrub(): void {
+        scrubRenderer?.dispose();
+        scrubRenderer = null;
+        lastScrubFrame = -1;
+    }
+
+    function discardScrubIfRewinding(frame: number): void {
+        if (
+            scrubRenderer
+            && settings.content === 'particles'
+            && frame < lastScrubFrame
+        ) discardScrub();
     }
 
     function isBackdrop(event: MouseEvent | PointerEvent): boolean {
@@ -288,64 +447,10 @@ export function useAnimationDialog(
         progress, frame, totalFrames, estimated, error, result, videoUrl,
         usedSize, fileSize, openDialog, closeDialog, onClose, onPointerDown,
         onClick, createPreview, createVideo, cancel, saveVideo, updateDimension,
-        positiveInteger, positiveNumber, finiteNumber,
+        positiveInteger, positiveNumber, finiteNumber, parameterAttractor,
+        parameterValues, parameterAnimation, parameterSpecs, previewValues,
+        previewFrame, invalidMoment, addParameter, removeParameter,
+        setParameterValue, setParameterCourse, setParameterSmooth,
+        setPreviewFrame, seekPreview,
     };
 }
-
-function animationError(reason: unknown): string {
-    const text = reason instanceof Error ? reason.message : '';
-    if (text === 'WEBCODECS_UNSUPPORTED') {
-        return t('This browser does not support WebCodecs video encoding.');
-    }
-    if (text === 'ENCODER_UNSUPPORTED') {
-        return t('This browser cannot encode a video of this size.');
-    }
-    if (text.startsWith('MAXIMUM_SIDE:')) {
-        return `${t('The graphics card cannot create this video. Largest possible side:')} ${
-            text.slice('MAXIMUM_SIDE:'.length)
-        } px`;
-    }
-    return t('The video could not be created. Try a smaller size or fewer points.');
-}
-
-function previewSize(size: [number, number]): [number, number] {
-    const scale = Math.min(
-        1,
-        PREVIEW_MAX_WIDTH / size[0],
-        PREVIEW_MAX_HEIGHT / size[1],
-    );
-    return [
-        Math.max(2, Math.round(size[0] * scale / 2) * 2),
-        Math.max(2, Math.round(size[1] * scale / 2) * 2),
-    ];
-}
-
-async function waitForPreviewTime(
-    frame: number,
-    started: number,
-    fps: number,
-): Promise<void> {
-    const target = started + (frame + 1) * 1000 / fps;
-    while (performance.now() < target) {
-        await new Promise<void>((resolve) =>
-            window.requestAnimationFrame(() => resolve()),
-        );
-    }
-}
-
-function formatFileSize(bytes: number): string {
-    const units = ['B', 'KB', 'MB', 'GB'];
-    let value = bytes;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-        value /= 1024;
-        unit++;
-    }
-    return `${value.toFixed(unit === 0 ? 0 : 1)} ${units[unit]}`;
-}
-
-const positiveInteger = (value: number): boolean =>
-    Number.isFinite(value) && Number.isInteger(value) && value >= 1;
-const positiveNumber = (value: number): boolean =>
-    Number.isFinite(value) && value > 0;
-const finiteNumber = (value: number): boolean => Number.isFinite(value);

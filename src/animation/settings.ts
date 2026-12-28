@@ -1,5 +1,12 @@
 import type { TrajectoryMode } from '../parameters/schema';
 import { isTrajectoryMode } from '../parameters/schema';
+import type {
+    ParameterAnimationSettings,
+} from './parameters/changes';
+import {
+    emptyParameterAnimations,
+    normalizeParameterAnimations,
+} from './parameters/changes';
 
 export type AnimationContent = 'particles' | 'attractor';
 export type AnimationSizePreset =
@@ -23,6 +30,7 @@ export interface AnimationSettings {
     pointsPerParticle: number;
     trajectory: TrajectoryMode;
     brightness: number;
+    parameterAnimations: ParameterAnimationSettings;
 }
 
 export interface AnimationDefaults {
@@ -66,6 +74,7 @@ export function defaultAnimationSettings(
         pointsPerParticle: 20000,
         trajectory: options.trajectory,
         brightness: 1,
+        parameterAnimations: emptyParameterAnimations(),
     };
 }
 
@@ -106,6 +115,9 @@ export function normalizeAnimationSettings(
         brightness: positiveNumber(stored.brightness)
             ? stored.brightness
             : defaults.brightness,
+        parameterAnimations: normalizeParameterAnimations(
+            stored.parameterAnimations,
+        ),
     };
 }
 

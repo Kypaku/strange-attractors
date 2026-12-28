@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { nextTick, ref, watch } from 'vue';
 import type { TrajectoryMode } from '../../parameters/schema';
 import type { StillRenderSource } from '../../render/stillTypes';
 import { t } from '../../i18n';
 import type { ViewerView } from '../../parameters/schema';
 import { useAnimationDialog } from '../../animation/useAnimationDialog';
+import { formatAnimationMoment } from '../../animation/parameters/format';
+import { useAnimationOutputScroll } from '../../animation/useAnimationOutputScroll';
 import SliderControl from '../controls/RangeSlider.vue';
 import TrajectoryControl from '../controls/TrajectoryMode.vue';
+import ParameterAnimationControls from './animation/ParameterAnimationControls.vue';
 
 const props = defineProps<{
     particleCount: number;
@@ -23,16 +25,15 @@ const {
     progress, frame, totalFrames, estimated, error, result, videoUrl,
     usedSize, fileSize, openDialog, closeDialog, onClose, onPointerDown,
     onClick, createPreview, createVideo, cancel, saveVideo, updateDimension,
-    positiveInteger, positiveNumber, finiteNumber,
+    positiveInteger, positiveNumber, finiteNumber, parameterAttractor,
+    parameterValues, parameterAnimation, parameterSpecs, previewValues,
+    previewFrame, invalidMoment, addParameter, removeParameter,
+    setParameterValue, setParameterCourse, setParameterSmooth,
+    setPreviewFrame, seekPreview,
 } = useAnimationDialog(props, (value) => emit('suspend', value));
-const outputColumn = ref<HTMLElement | null>(null);
-void [button, dialog, contentSelect, previewHost, video];
+const outputColumn = useAnimationOutputScroll(result);
+void [button, dialog, contentSelect, previewHost, video, outputColumn];
 
-watch(result, async (value) => {
-    if (!value) return;
-    await nextTick();
-    outputColumn.value?.scrollIntoView({ block: 'nearest' });
-});
 </script>
 
 <template>
@@ -153,6 +154,24 @@ watch(result, async (value) => {
                         integer :is-valid="positiveInteger"
                         @update:model-value="settings.pointsPerParticle = $event"
                     />
+                    <ParameterAnimationControls
+                        :animation="parameterAnimation"
+                        :specs="parameterSpecs"
+                        :parameters="parameterValues"
+                        :custom="parameterAttractor === 'custom'"
+                        :disabled="busy"
+                        :preview-frame="previewFrame"
+                        :total-frames="totalFrames"
+                        :preview-values="previewValues"
+                        @add="addParameter"
+                        @remove="removeParameter"
+                        @from="(index, value) => setParameterValue(index, 'from', value)"
+                        @to="(index, value) => setParameterValue(index, 'to', value)"
+                        @course="setParameterCourse"
+                        @smooth="setParameterSmooth"
+                        @preview="setPreviewFrame"
+                        @seek="seekPreview"
+                    />
                 </fieldset>
                 <SliderControl
                     id="animation-brightness" :label="t('Brightness')"
@@ -181,6 +200,10 @@ watch(result, async (value) => {
                     <p>{{ fileSize }}</p>
                 </div>
                 <p v-if="error" class="render-error" role="alert">{{ error }}</p>
+                <p v-if="invalidMoment !== null" class="render-error" role="status">
+                    {{ t('The attractor stays invalid near') }}
+                    {{ formatAnimationMoment(invalidMoment) }}.
+                </p>
                 <div class="render-actions">
                     <button type="button" :disabled="busy"
                             @click="createPreview">{{ t('Preview') }}</button>

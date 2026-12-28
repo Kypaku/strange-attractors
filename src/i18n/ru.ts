@@ -195,6 +195,22 @@ const ru: Record<string, string> = {
         'Видеокарта не может создать это видео. Наибольшая возможная сторона:',
     'The video could not be created. Try a smaller size or fewer points.':
         'Не удалось создать видео. Уменьшите размер или число точек.',
+    'Parameter changes': 'Изменение параметров',
+    'Add parameter': 'Добавить параметр',
+    'Parameter': 'Параметр',
+    'Choose a parameter': 'Выберите параметр',
+    'Other coefficient…': 'Другой коэффициент…',
+    'Equation': 'Уравнение',
+    'Remove parameter': 'Удалить параметр',
+    'From': 'От',
+    'To': 'До',
+    'Course': 'Курс',
+    'One way': 'В одну сторону',
+    'There and back': 'Туда и обратно',
+    'Smooth acceleration and braking': 'Плавное ускорение и торможение',
+    'Preview moment': 'Момент предпросмотра',
+    'Remove': 'Удалить',
+    'The attractor stays invalid near': 'Аттрактор остаётся недействительным около',
 };
 
 export default ru;
