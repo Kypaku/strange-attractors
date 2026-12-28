@@ -222,6 +222,7 @@ export class ParticleBuffers {
             const excess = count + storedSteps - this.tail;
             if (excess > 0) {
                 particle.position.copyWithin(0, excess * 3, count * 3);
+                particle.graphPosition.copyWithin(0, excess * 3, count * 3);
                 particle.time.copyWithin(0, excess, count);
                 count -= excess;
             }
