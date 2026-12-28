@@ -4,12 +4,6 @@ import type {
     AttractorKey,
     AttractorParameters,
 } from '../attractors/definitions';
-import {
-    copyState,
-    isStateRenderable,
-    isStateValid,
-    rk4,
-} from '../attractors/integration';
 import type { Vector3Tuple } from '../attractors/integration';
 import type { CustomPalette, PaletteSelection } from '../palettes/catalog';
 import { DEFAULT_PARTICLE_COUNT, DEFAULT_TAIL } from '../parameters/schema';
@@ -28,11 +22,17 @@ import {
 import { SimulationCamera } from './camera';
 import { SimulationLayout } from './layout';
 import { ParticleBuffers } from './particles';
+import { createParticleBuffers } from './particleFactory';
+import { createStillRenderSource } from './renderSnapshot';
+import { rebuildSimulation } from './rebuild';
+import { applyViewMode } from './helpers/viewMode';
+import { disposeSimulation } from './helpers/disposal';
 import { SimulationTiming } from './timing';
 import { TimeGraphRenderer } from '../views/time';
 import { ProjectionGraphRenderer } from '../views/projection';
 import { createTrajectoryPointMaterial } from './trajectory';
 import type { PolynomialStart } from '../attractors/equation/polynomial';
+import type { StillRenderSource } from '../render/stillTypes';
 export type SimulationDiagnostic = 'runaway' | 'stationary' | null;
 
 export class AttractorSimulation {
@@ -54,6 +54,7 @@ export class AttractorSimulation {
     private readonly diagnosticCallback: ((value: SimulationDiagnostic) => void) | undefined;
     private frameId = 0;
     private disposed = false;
+    private renderSuspended = false;
 
     constructor(
         private readonly host: HTMLElement,
@@ -91,11 +92,11 @@ export class AttractorSimulation {
         });
 
         try {
-            this.particles = this.createParticles();
+            this.particles = this.createParticleBuffers();
         } catch {
             this.state.count = DEFAULT_PARTICLE_COUNT;
             this.state.tail = DEFAULT_TAIL;
-            this.particles = this.createParticles();
+            this.particles = this.createParticleBuffers();
         }
         this.particles.setPalette(
             this.state.palette,
@@ -177,22 +178,15 @@ export class AttractorSimulation {
     setView(value: ViewerView): void {
         this.state.view = value;
         this.timing?.resetControlElapsed();
-        const graphView = value === '1d';
-        const projectionView = value === '2d';
-        if (graphView) {
-            this.renderer.domElement.remove();
-        } else if (!this.renderer.domElement.isConnected) {
-            this.host.appendChild(this.renderer.domElement);
-        }
-        this.graphs.setActive(graphView);
-        this.graphs.render();
-        this.projections.setActive(projectionView);
-        this.coordinateGrid.setVisible(
-            value === '3d' && this.state.coordinateGrid,
-        );
-        if (projectionView) {
-            this.projections.render(this.particles.getBounds());
-        }
+        applyViewMode(value, {
+            host: this.host,
+            renderer: this.renderer,
+            graphs: this.graphs,
+            projections: this.projections,
+            coordinateGrid: this.coordinateGrid,
+            particles: this.particles,
+            coordinateGridEnabled: this.state.coordinateGrid,
+        });
     }
 
     setGraphs(value: VisibleGraphs): void {
@@ -309,6 +303,21 @@ export class AttractorSimulation {
         this.timing.setFrameRateLimit(value);
     }
 
+    setRenderSuspended(value: boolean): void {
+        if (this.renderSuspended === value) return;
+        this.renderSuspended = value;
+        this.timing.reset();
+    }
+
+    getStillRenderSource(): StillRenderSource {
+        return createStillRenderSource(
+            this.state,
+            this.camera,
+            this.layout,
+            this.projectionOrigin,
+        );
+    }
+
     reset(): void {
         this.rebuild(true);
         this.state.paused = false;
@@ -320,122 +329,45 @@ export class AttractorSimulation {
         }
         this.disposed = true;
         window.cancelAnimationFrame(this.frameId);
-        this.layout.dispose();
-        this.graphs.dispose();
-        this.projections.dispose();
-        this.camera.dispose();
-        this.coordinateGrid.dispose();
-        this.particles.dispose();
-        this.lineMaterial.dispose();
-        this.trajectoryPointMaterial.dispose();
-        this.headMaterial.dispose();
+        disposeSimulation({
+            layout: this.layout,
+            graphs: this.graphs,
+            projections: this.projections,
+            camera: this.camera,
+            coordinateGrid: this.coordinateGrid,
+            particles: this.particles,
+            lineMaterial: this.lineMaterial,
+            trajectoryPointMaterial: this.trajectoryPointMaterial,
+            headMaterial: this.headMaterial,
+        });
         this.renderer.dispose();
         this.renderer.domElement.remove();
     }
 
-    private createParticles(): ParticleBuffers {
-        return new ParticleBuffers(
+    private createParticleBuffers(): ParticleBuffers {
+        return createParticleBuffers(
             this.scene,
             this.headMaterial,
             this.lineMaterial,
             this.trajectoryPointMaterial,
-            {
-                count: this.state.count,
-                tail: this.state.tail,
-                palette: this.state.palette,
-                singleColor: this.state.singleColor,
-                customPalette: this.state.customPalette,
-                trajectory: this.state.trajectory,
-            },
+            this.state,
         );
     }
 
-    // Полная перестройка: выходим на аттрактор транзитом, частицы стартуют рядом
     private rebuild(fit: boolean): void {
         this.simulationTime = 0;
-        this.graphs.reset();
-        const definition = ATTRACTORS[this.state.key];
-        const step = this.state.dt;
-        const start = this.startPoint();
-        const state: Vector3Tuple = [
-            start[0],
-            start[1],
-            start[2],
-        ];
-        const transitCount = Math.min(12000, Math.max(400, Math.round(40 / step)));
-        let runaway = false;
-
-        for (let index = 0; index < transitCount; index++) {
-            rk4(state, definition.derivative, this.state.parameters, step);
-            if (!isStateValid(state)
-                || !isStateRenderable(state, start)
-            ) {
-                runaway = true;
-                copyState(state, start);
-            }
-        }
-        const derivative: Vector3Tuple = [0, 0, 0];
-        definition.derivative(
-            state[0],
-            state[1],
-            state[2],
-            this.state.parameters,
-            derivative,
-        );
-        const stationary = (
-            Math.abs(derivative[0])
-            + Math.abs(derivative[1])
-            + Math.abs(derivative[2])
-        ) < 1e-10;
-        this.onDiagnostic?.(
-            this.state.key === 'custom'
-                ? runaway ? 'runaway' : stationary ? 'stationary' : null
-                : null,
-        );
-        this.projectionOrigin[0] = state[0];
-        this.projectionOrigin[1] = state[1];
-        this.projectionOrigin[2] = state[2];
-        let trajectoryBounds: THREE.Box3;
-        if (fit) {
-            this.coordinateGrid.setOrigin(state);
-            this.particles.setRenderOrigin(state);
-            trajectoryBounds = this.camera.fit(
-                state,
-                definition,
-                this.state.parameters,
-                step,
-            );
-            this.coordinateGrid.update(trajectoryBounds);
-            if (this.state.coordinateGrid) {
-                this.camera.fit(
-                    state,
-                    definition,
-                    this.state.parameters,
-                    step,
-                    this.coordinateGrid.expandedBounds,
-                );
-            }
-        } else {
-            this.coordinateGrid.setOrigin(state);
-            this.particles.setRenderOrigin(state);
-            trajectoryBounds = this.camera.measure(
-                state,
-                definition,
-                this.state.parameters,
-                step,
-            );
-            this.coordinateGrid.update(trajectoryBounds);
-        }
-        this.particles.rebuild(state);
-        this.projectionBounds.copy(trajectoryBounds);
-        this.projections.reset(trajectoryBounds, this.projectionOrigin);
-    }
-
-    private startPoint(): PolynomialStart {
-        const source = this.state.key === 'custom'
-            ? this.state.customStart
-            : ATTRACTORS[this.state.key].start;
-        return [...source];
+        rebuildSimulation({
+            state: this.state,
+            graphs: this.graphs,
+            camera: this.camera,
+            particles: this.particles,
+            coordinateGrid: this.coordinateGrid,
+            projections: this.projections,
+            projectionOrigin: this.projectionOrigin,
+            projectionBounds: this.projectionBounds,
+            fit,
+            onDiagnostic: this.onDiagnostic,
+        });
     }
 
     private readonly animate = (frameTime: number): void => {
@@ -443,6 +375,9 @@ export class AttractorSimulation {
             return;
         }
         this.frameId = window.requestAnimationFrame(this.animate);
+        if (this.renderSuspended) {
+            return;
+        }
         const resized = this.layout.resizePending;
         if (resized) {
             this.layout.resize();

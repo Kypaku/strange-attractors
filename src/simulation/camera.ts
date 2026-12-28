@@ -13,6 +13,10 @@ export class SimulationCamera {
     private autoRotate = false;
     private controlsActive = false;
 
+    get target(): THREE.Vector3 {
+        return this.controls.target;
+    }
+
     constructor(canvas: HTMLCanvasElement) {
         this.controls = new OrbitControls(this.camera, canvas);
         this.controls.enableDamping = true;

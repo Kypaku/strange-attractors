@@ -26,15 +26,16 @@ import type {
     VisibleProjections,
 } from '../../parameters/schema';
 import DisplayOptions from './DisplayOptions.vue';
-import SettingsDialog from '../dialogs/SettingsDialog.vue';
+import ViewerDialogs from '../dialogs/ViewerDialogs.vue';
 import PaletteSelect from '../palettes/SelectionPicker.vue';
 import SliderControl from './RangeSlider.vue';
 import TrajectoryControl from './TrajectoryMode.vue';
 import ViewControl from './ViewPicker.vue';
 import EquationDialog from '../../attractors/equation/EditorDialog.vue';
-import EquationDisplay from '../../attractors/equation/FormulaDisplay.vue';
+import SummaryDisplay from '../../attractors/equation/SummaryDisplay.vue';
 import type { PolynomialStart } from '../../attractors/equation/polynomial';
 import type { SimulationDiagnostic } from '../../simulation/engine';
+import type { StillRenderSource } from '../../render/stillTypes';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -58,6 +59,7 @@ const props = defineProps<{
     frameRateLimit: number;
     customStart: PolynomialStart; allParameters: AttractorParameterValues;
     diagnostic: SimulationDiagnostic;
+    getRenderSource: () => StillRenderSource | null;
 }>();
 
 const emit = defineEmits<{
@@ -90,12 +92,10 @@ const emit = defineEmits<{
     togglePause: [];
     reset: [];
     'update:customEquation': [parameters: Record<string, number>, start: PolynomialStart];
+    suspendRender: [value: boolean];
 }>();
 
 const definition = computed(() => ATTRACTORS[props.attractor]);
-
-function inputAttractor(event: Event): AttractorKey {
-    return (event.target as HTMLSelectElement).value as AttractorKey; }
 </script>
 
 <template>
@@ -109,7 +109,7 @@ function inputAttractor(event: Event): AttractorKey {
         <select
             id="attractor"
             :value="attractor"
-            @change="emit('update:attractor', inputAttractor($event))"
+            @change="emit('update:attractor', ($event.target as HTMLSelectElement).value as AttractorKey)"
         >
             <option v-for="key in ATTRACTOR_KEYS" :key="key" :value="key">
                 {{ t(ATTRACTORS[key].name) }}
@@ -214,23 +214,22 @@ function inputAttractor(event: Event): AttractorKey {
             <button id="reset" @click="emit('reset')">{{ t('Reset') }}</button>
         </div>
 
-        <SettingsDialog
-            :autostart="autostart"
-            :language="language"
-            :frame-rate-limit="frameRateLimit"
+        <ViewerDialogs
+            v-bind="props"
             @update:autostart="emit('update:autostart', $event)"
             @update:language="emit('update:language', $event)"
             @save-parameters="emit('saveParameters')"
             @load-parameters="(value, onResult) => emit('loadParameters', value, onResult)"
             @restore-parameters="emit('restoreParameters')"
             @update:frame-rate-limit="emit('update:frameRateLimit', $event)"
+            @suspend-render="emit('suspendRender', $event)"
         />
 
-        <EquationDisplay v-if="attractor === 'custom'" :parameters="parameters" :diagnostic="diagnostic" />
-        <div v-else id="eq">
-            <span class="nm">{{ t(definition.name) }}</span>
-            <span v-html="definition.equation"></span>
-            <span class="ds">{{ t(definition.description) }}</span>
-        </div>
+        <SummaryDisplay
+            :custom="attractor === 'custom'"
+            :definition="definition"
+            :parameters="parameters"
+            :diagnostic="diagnostic"
+        />
     </div>
 </template>

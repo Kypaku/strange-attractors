@@ -1,0 +1,136 @@
+.render-button {
+    width: 100%;
+    margin-top: 8px;
+}
+
+.render-button:disabled {
+    color: #747d8d;
+    cursor: not-allowed;
+    opacity: 0.6;
+}
+
+.render-dialog {
+    max-height: calc(100vh - 24px);
+    overflow: hidden;
+}
+
+.render-dialog__body {
+    max-height: calc(100vh - 86px);
+    padding: 14px 16px 16px;
+    overflow-y: auto;
+}
+
+.render-settings {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.render-settings:disabled {
+    opacity: 0.58;
+}
+
+.render-field > span {
+    display: block;
+    color: #8b93a3;
+    font-size: 12.5px;
+}
+
+.render-dimensions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.render-dimensions label {
+    min-width: 0;
+    color: #8b93a3;
+    font-size: 12px;
+}
+
+.render-dimensions input {
+    box-sizing: border-box;
+    width: 100%;
+    margin-top: 4px;
+    padding: 6px 7px;
+    border: 1px solid #2a3245;
+    border-radius: 7px;
+    outline: 0;
+    background: #141926;
+    color: #d7dce5;
+}
+
+.render-dialog .trajectory-control {
+    margin-top: 12px;
+}
+
+.render-heads {
+    margin-top: 12px;
+}
+
+.render-progress {
+    margin-top: 14px;
+}
+
+.render-progress__label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: #aab3c3;
+    font-size: 12px;
+}
+
+.render-progress__label button {
+    flex: 0 0 auto;
+    width: auto;
+    padding: 5px 12px;
+}
+
+.render-progress progress {
+    width: 100%;
+    height: 7px;
+    margin-top: 7px;
+    accent-color: #5b8cff;
+}
+
+.render-preview {
+    margin-top: 14px;
+    overflow: hidden;
+    border: 1px solid #2a3245;
+    border-radius: 7px;
+    background: #05070a;
+}
+
+.render-preview canvas {
+    width: 100%;
+    max-height: 260px;
+    object-fit: contain;
+    background: #05070a;
+}
+
+.render-error {
+    margin: 12px 0 0;
+    color: #ff9e9e;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.render-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+}
+
+@media (max-height: 640px) {
+    .render-dialog__body {
+        max-height: calc(100vh - 78px);
+        padding-top: 10px;
+    }
+
+    .render-preview canvas {
+        max-height: 180px;
+    }
+}
