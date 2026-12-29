@@ -15,7 +15,7 @@ and three.js to calculate and show live trajectories.
 | [![Lorenz attractor with rho 50](docs/images/lorenz-rho50.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=lorenz&rho=50) | Changing ρ from 28 to 50 makes the wings taller and the orbit denser. |
 | [![Thomas attractor](docs/images/thomas.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=thomas&palette=ocean) | The cyclic Thomas system in the Ocean palette. |
 | [![Lorenz projections in 2D](docs/images/lorenz-2d.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=lorenz&view=2d&palette=forest) | Lorenz shown as the xy, xz, and yz projections. |
-| [![Four-dimensional hyperchaotic Rössler system](docs/images/rossler-4d.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=custom&dims=4&start=-10%2C-6%2C0%2C10&eq=dw_w%3A0.05%3Bdw_z%3A-0.5%3Bdx_y%3A-1%3Bdx_z%3A-1%3Bdy_w%3A1%3Bdy_x%3A1%3Bdy_y%3A0.25%3Bdz_one%3A3%3Bdz_xz%3A1&tail=15000&axes=xzw&speed=10) | The 4D hyperchaotic Rössler preset, drawn on the x, z, and w axes. |
+| [![Four-dimensional hyperchaotic Rössler system](docs/images/rossler-4d.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=custom&dims=4&start=-10%2C-6%2C0%2C10&eq=dw_w%3A0.05%3Bdw_z%3A-0.5%3Bdx_y%3A-1%3Bdx_z%3A-1%3Bdy_w%3A1%3Bdy_x%3A1%3Bdy_y%3A0.25%3Bdz_one%3A3%3Bdz_xz%3A1&tail=15000&axes=xyw&speed=10) | The 4D hyperchaotic Rössler preset, drawn on the x, y, and w axes. |
 | [![Aizawa attractor in a custom palette](docs/images/custom-palette.jpg)](https://kypaku.github.io/pages/sa2027/#v=1&a=aizawa&palette=custom&pname=Release+palette&pmode=gradient&pcolors=%23ff4f77%2C%23ffb21a%2C%23dfff4f%2C%234fffaa%2C%2324e7ff%2C%234f9fff%2C%23a855ff%2C%23ff7ad9) | Aizawa with an eight-colour custom gradient named “Release palette.” |
 
 ## Features
