@@ -37,8 +37,8 @@ describe('publication metadata', () => {
         assert.equal(lock.version, packageJson.version);
         assert.equal(lock.packages[''].version, packageJson.version);
         assert.match(citation, /version: 0\.1\.0/);
-        assert.match(citation, /date-released: "2026-12-28"/);
-        assert.match(changelog, /## 0\.1\.0 — 2026-12-28/);
+        assert.match(citation, /date-released: "2026-12-29"/);
+        assert.match(changelog, /## 0\.1\.0 — 2026-12-29/);
         assert.equal(jsonLd().softwareVersion, '__APP_VERSION__');
     });
 

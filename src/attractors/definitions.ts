@@ -136,7 +136,7 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         description: 'Cyclically symmetric, with three curved “wings.”',
         equation: 'ẋ = −ax − 4y − 4z − y²<br>ẏ = −ay − 4z − 4x − z²<br>ż = −az − 4x − 4y − x²',
         spec: [
-            { key: 'a', label: 'a', min: 0.1, max: 3, step: 0.01, defaultValue: 1.89 },
+            { key: 'a', label: 'a', min: 0.1, max: 3, step: 0.01, defaultValue: 1.4 },
         ],
         derivative(state, parameters, output) {
             const [x, y, z] = state;

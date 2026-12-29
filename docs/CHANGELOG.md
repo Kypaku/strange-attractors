@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0 — 2026-12-28
+## 0.1.0 — 2026-12-29
 
 - Explore five built-in systems and custom polynomial equations from 2D to
   larger systems.
