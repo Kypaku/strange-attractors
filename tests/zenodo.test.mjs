@@ -15,6 +15,10 @@ import {
 } from '../scripts/release/zenodo.mjs';
 
 describe('Zenodo metadata', () => {
+    const packageJson = JSON.parse(readFileSync(
+        new URL('../package.json', import.meta.url),
+        'utf8',
+    ));
     const sample = `cff-version: 1.2.0
 title: "Example"
 abstract: >-
@@ -71,7 +75,7 @@ keywords:
             readFileSync(new URL('../CITATION.cff', import.meta.url), 'utf8'),
         );
         assert.match(citation.title, /SA2027/);
-        assert.equal(citation.version, '0.1.0');
+        assert.equal(citation.version, packageJson.version);
         assert.equal(citation.doi, undefined);
     });
 });

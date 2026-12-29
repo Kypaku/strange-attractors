@@ -1,8 +1,16 @@
 # Changelog
 
+## 0.2.0 — 2026-12-29
+
+- Explore twelve more built-in systems, for seventeen in all.
+- Resize the left control panel by dragging its edge; the chosen width is
+  remembered.
+- Browse a bilingual Library of scientific papers and related applications in
+  English and Russian, linked from the control panel.
+
 ## 0.1.0 — 2026-12-29
 
-- Explore seventeen built-in systems and custom polynomial equations from 2D to
+- Explore five built-in systems and custom polynomial equations from 2D to
   larger systems.
 - Switch among 3D, 2D projections, and coordinate-time graphs, and choose axes
   for higher-dimensional systems.
@@ -13,5 +21,3 @@
 - Render large PNG stills and create WebM or MP4 videos of particles or whole
   attractors, with optional parameter changes.
 - Use the interface in English or Russian.
-- Resize and remember the left control panel.
-- Add a bilingual Library with scientific papers and related applications.

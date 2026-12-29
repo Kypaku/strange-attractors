@@ -39,12 +39,19 @@ function jsonLd() {
 
 describe('publication metadata', () => {
     it('agrees on version and release date', () => {
-        assert.equal(packageJson.version, '0.1.0');
+        const citationVersion = citation.match(/^version: (.+)$/m)?.[1];
+        const citationDate = citation.match(
+            /^date-released: "([^"]+)"$/m,
+        )?.[1];
+        const newestRelease = changelog.match(
+            /^## ([^ —]+) — (\d{4}-\d{2}-\d{2})$/m,
+        );
+        assert.ok(newestRelease, 'missing changelog release section');
         assert.equal(lock.version, packageJson.version);
         assert.equal(lock.packages[''].version, packageJson.version);
-        assert.match(citation, /version: 0\.1\.0/);
-        assert.match(citation, /date-released: "2026-12-29"/);
-        assert.match(changelog, /## 0\.1\.0 — 2026-12-29/);
+        assert.equal(citationVersion, packageJson.version);
+        assert.equal(newestRelease[1], packageJson.version);
+        assert.equal(newestRelease[2], citationDate);
         assert.equal(jsonLd().softwareVersion, '__APP_VERSION__');
     });
 
