@@ -39,8 +39,8 @@ export const PAPER_SECTIONS = [
             paper('aizawa', 'W. F. Langford',
                 'Numerical Studies of Torus Bifurcations.',
                 '285–295, 1984', 'langford', {
-                    en: 'A closely related system is commonly associated with this chapter.',
-                    ru: 'Близкую систему часто связывают с этой главой.',
+                    en: 'A system closely related to the Aizawa attractor is commonly associated with this chapter.',
+                    ru: 'С этой главой часто связывают систему, близкую к аттрактору Айзавы.',
                 }),
             paper('chen', 'G. Chen, T. Ueta', 'Yet another chaotic attractor.',
                 'Int. J. Bifurcation Chaos 9(7), 1465–1466, 1999', 'chen', {

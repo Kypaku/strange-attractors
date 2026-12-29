@@ -8,10 +8,6 @@ import { PAPER_SECTIONS } from '../library/content/papers.mjs';
 import { renderLibraryPage } from '../library/render.mjs';
 
 const root = new URL('..', import.meta.url);
-const noteFiles = ['.vscode/ref/papers.md', '.vscode/ref/similar-apps.md'];
-const notes = (await Promise.all(noteFiles.map(file =>
-    readFile(new URL(file, root), 'utf8'),
-))).join('\n');
 const languages = ['en', 'ru'];
 
 function assertBilingual(value, context) {
@@ -64,10 +60,38 @@ test('library records are complete, bilingual, and deduplicated', () => {
     assert.equal(new Set(sourceLinks).size, sourceLinks.length);
 });
 
-test('every page URL is present exactly in the checked notes', () => {
-    for (const url of Object.values(LINKS)) {
-        assert.ok(notes.includes(url), `URL missing from notes: ${url}`);
+test('library links are valid, unique, and used by records', () => {
+    const papers = PAPER_SECTIONS.flatMap(section => section.entries);
+    const apps = APPLICATION_GROUPS.flatMap(group => group.entries);
+    const namedLinks = [
+        ...papers.map(entry => entry.link),
+        ...apps.flatMap(entry => [entry.website, entry.code]),
+    ].filter(link => !['notEstablished', 'none'].includes(link));
+    const usedLinks = new Set(namedLinks);
+    const sourceLinks = Object.values(LINKS);
+
+    for (const link of namedLinks) {
+        assert.ok(LINKS[link], `missing library link: ${link}`);
     }
+    for (const [name, url] of Object.entries(LINKS)) {
+        const parsed = new URL(url);
+        assert.ok(
+            ['http:', 'https:'].includes(parsed.protocol),
+            `invalid library URL protocol: ${name}`,
+        );
+        if (parsed.hostname === 'doi.org') {
+            assert.match(url, /^https:\/\/doi\.org\/10\.\S+$/, name);
+        }
+        assert.ok(usedLinks.has(name), `unused library link: ${name}`);
+    }
+    assert.equal(new Set(sourceLinks).size, sourceLinks.length);
+
+    for (const section of PAPER_SECTIONS) {
+        for (const link of section.startLinks ?? []) {
+            assert.ok(LINKS[link], `missing paper section link: ${link}`);
+        }
+    }
+
     const rendered = ['library', 'papers', 'apps']
         .map(page => render(page, page)).join('\n');
     const pageUrls = [...rendered.matchAll(
