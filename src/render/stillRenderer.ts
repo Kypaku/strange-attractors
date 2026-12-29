@@ -1,6 +1,7 @@
 import { ATTRACTORS } from '../attractors/definitions';
 import { StillIntegrator } from './stillIntegration';
 import { DensityCanvas } from './helpers/densityCanvas';
+import type { DensityChunk } from './helpers/densityCanvas';
 import {
     StillRenderCancelled,
     type StillRenderProgress,
@@ -47,6 +48,8 @@ export class StillRenderer {
             this.colorValue(index),
         );
         const colorAt = (index: number): [number, number, number] => colors[index];
+        const drawingStart = this.source.camera.adjusted ? 0 : 45;
+        await this.fitCamera(colorAt, onProgress);
         this.drawing.beginFrame();
         while (!integrator.done) {
             this.throwIfCancelled();
@@ -57,7 +60,8 @@ export class StillRenderer {
             }
             this.drawing.draw(chunk);
             onProgress({
-                percent: integrator.progress * 95,
+                percent: drawingStart
+                    + integrator.progress * (95 - drawingStart),
                 elapsedMs: performance.now() - this.started,
             });
             await this.yieldFrame();
@@ -92,6 +96,50 @@ export class StillRenderer {
 
     private async yieldFrame(): Promise<void> {
         await new Promise<void>((resolve) => window.setTimeout(resolve, CHUNK_DELAY));
+    }
+
+    private async fitCamera(
+        colorAt: (index: number) => [number, number, number],
+        onProgress: (progress: StillRenderProgress) => void,
+    ): Promise<void> {
+        if (this.source.camera.adjusted) return;
+        const definition = ATTRACTORS[this.source.attractor];
+        const integrator = new StillIntegrator(
+            this.source,
+            this.settings.particles,
+            this.settings.pointsPerParticle,
+            definition.derivative,
+        );
+        let extrema = [] as DensityChunk[];
+        while (!integrator.done) {
+            this.throwIfCancelled();
+            const chunk = integrator.next(this.source, colorAt);
+            if (chunk && chunk.length > 0) {
+                extrema = [this.drawing.sampleCameraFitChunks(
+                    [...extrema, {
+                        points: chunk.points.slice(0, chunk.length * 3),
+                        colors: chunk.colors.slice(0, chunk.length * 3),
+                        length: chunk.length,
+                    }],
+                    [0],
+                    0.97,
+                )];
+            }
+            onProgress({
+                percent: integrator.progress * 45,
+                elapsedMs: performance.now() - this.started,
+            });
+            await this.yieldFrame();
+        }
+        this.throwIfCancelled();
+        if (this.settings.heads) {
+            extrema.push({
+                points: integrator.heads,
+                colors: new Float32Array(integrator.heads.length),
+                length: this.settings.particles,
+            });
+        }
+        this.drawing.fitCameraForStill(extrema);
     }
 
     private throwIfCancelled(): void {

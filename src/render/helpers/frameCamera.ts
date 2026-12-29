@@ -84,6 +84,56 @@ export function fitFrameCameraToChunks(
     return center;
 }
 
+export function fitStillCameraToChunks(
+    camera: THREE.PerspectiveCamera,
+    currentTarget: THREE.Vector3,
+    snapshot: StillCameraSnapshot,
+    chunks: DensityChunk[],
+): boolean {
+    if (
+        snapshot.adjusted
+        || !chunks.some(chunk => chunk.length > 0)
+    ) return false;
+    const direction = camera.position.clone().sub(currentTarget).normalize();
+    const currentDistance = camera.position.distanceTo(currentTarget);
+    const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const right = new THREE.Vector3(0, 1, 0)
+        .cross(direction)
+        .normalize();
+    const up = new THREE.Vector3().crossVectors(direction, right);
+    let requiredDistance = currentDistance;
+    let maximumProjection = 0;
+    forEachPoint(chunks, new Float64Array(), (x, y, z) => {
+        const point = new THREE.Vector3(x, y, z).sub(currentTarget);
+        const depth = point.dot(direction);
+        const visibleDepth = currentDistance - depth;
+        maximumProjection = Math.max(
+            maximumProjection,
+            visibleDepth <= 0
+                ? Infinity
+                : Math.abs(point.dot(right))
+                    / (visibleDepth * tangent * camera.aspect),
+            visibleDepth <= 0
+                ? Infinity
+                : Math.abs(point.dot(up)) / (visibleDepth * tangent),
+        );
+        requiredDistance = Math.max(
+            requiredDistance,
+            depth + Math.abs(point.dot(right))
+                / (tangent * camera.aspect * 0.97),
+            depth + Math.abs(point.dot(up)) / (tangent * 0.97),
+        );
+    });
+    if (maximumProjection <= 1) return false;
+    setFrameDistance(
+        camera,
+        currentTarget,
+        direction,
+        requiredDistance,
+    );
+    return true;
+}
+
 export function fitFrameCameraToTemporalSamples(
     camera: THREE.PerspectiveCamera,
     currentTarget: THREE.Vector3,
@@ -143,6 +193,7 @@ export function sampleTemporalFitChunks(
     currentTarget: THREE.Vector3,
     chunks: DensityChunk[],
     turns: number[],
+    share = TEMPORAL_FIT_SHARE,
 ): DensityChunk {
     const direction = camera.position.clone().sub(currentTarget).normalize();
     const tangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -158,19 +209,19 @@ export function sampleTemporalFitChunks(
         const coefficients = [
             backward.clone().addScaledVector(
                 frameRight,
-                1 / (tangent * camera.aspect * TEMPORAL_FIT_SHARE),
+                1 / (tangent * camera.aspect * share),
             ),
             backward.clone().addScaledVector(
                 frameRight,
-                -1 / (tangent * camera.aspect * TEMPORAL_FIT_SHARE),
+                -1 / (tangent * camera.aspect * share),
             ),
             backward.clone().addScaledVector(
                 frameUp,
-                1 / (tangent * TEMPORAL_FIT_SHARE),
+                1 / (tangent * share),
             ),
             backward.clone().addScaledVector(
                 frameUp,
-                -1 / (tangent * TEMPORAL_FIT_SHARE),
+                -1 / (tangent * share),
             ),
         ];
         const extremeValues = coefficients.map(() => -Infinity);

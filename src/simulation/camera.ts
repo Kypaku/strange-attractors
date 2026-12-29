@@ -4,9 +4,15 @@ import type { AttractorDefinition, AttractorParameters } from '../attractors/def
 import { copyState, isStateRenderable, isStateValid, rk4 } from '../attractors/integration';
 import type { RenderAxes } from '../parameters/schema';
 import { projectState } from './helpers/axes';
+import {
+    cameraSampleCount,
+    sampleCameraTrajectory,
+} from './cameraSampling';
 
 const CONTROLS_DAMPING_FACTOR = 0.08;
 const CONTROLS_REFERENCE_FPS = 60;
+const MAX_CAMERA_FIT_STEPS = 200000;
+const EXTENDED_FIT_DELAY_MS = 80;
 
 export class SimulationCamera {
     readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
@@ -17,6 +23,7 @@ export class SimulationCamera {
     private readonly fittedCenter = new THREE.Vector3();
     private fittedRadius = 0;
     private fittedPoints = new Float64Array();
+    private extendedFitTimer = 0;
 
     get target(): THREE.Vector3 {
         return this.controls.target;
@@ -67,7 +74,7 @@ export class SimulationCamera {
         const sample = Array.from(start);
         const origin = Array.from(start);
         const projected = new Float32Array(3);
-        const sampleCount = Math.min(8000, Math.max(500, Math.round(30 / dt)));
+        const sampleCount = cameraSampleCount(dt);
         const bounds = new THREE.Box3();
         bounds.min.set(Infinity, Infinity, Infinity);
         bounds.max.set(-Infinity, -Infinity, -Infinity);
@@ -96,44 +103,103 @@ export class SimulationCamera {
         axes: RenderAxes,
         extraBounds?: THREE.Box3,
     ): THREE.Box3 {
+        window.clearTimeout(this.extendedFitTimer);
         this.clearControlMomentum();
-        const sample = Array.from(start);
-        const origin = Array.from(start);
-        // Длинная выборка Лоренца не обрезает поздно проявляющееся крыло.
-        const sampleDuration = definition.name === 'Lorenz' ? 120 : 30;
-        const sampleMaximum = definition.name === 'Lorenz' ? 24000 : 8000;
-        const sampleCount = Math.min(
-            sampleMaximum,
-            Math.max(500, Math.round(sampleDuration / dt)),
+        const initial = sampleCameraTrajectory(
+            start,
+            definition,
+            parameters,
+            dt,
+            axes,
+            cameraSampleCount(dt),
+            false,
         );
-        const points = new Float64Array((sampleCount + 8) * 3);
-        const direction = start.length === 2
+        const result = this.applyFit(
+            initial.points,
+            initial.bounds,
+            start.length,
+            extraBounds,
+        );
+        const initialCount = initial.points.length / 3;
+        if (initialCount < MAX_CAMERA_FIT_STEPS) {
+            const pendingStart = Array.from(start);
+            const pendingParameters = { ...parameters };
+            const pendingAxes = [...axes] as RenderAxes;
+            const pendingBounds = extraBounds?.clone();
+            this.extendedFitTimer = window.setTimeout(() => {
+                if (this.adjusted) return;
+                const extended = sampleCameraTrajectory(
+                    pendingStart,
+                    definition,
+                    pendingParameters,
+                    dt,
+                    pendingAxes,
+                    MAX_CAMERA_FIT_STEPS,
+                    true,
+                );
+                if (extended.points.length > initial.points.length) {
+                    this.applyFit(
+                        extended.points,
+                        extended.bounds,
+                        pendingStart.length,
+                        pendingBounds,
+                    );
+                }
+            }, EXTENDED_FIT_DELAY_MS);
+        }
+        return result;
+    }
+
+    fitSettled(
+        start: readonly number[],
+        definition: AttractorDefinition,
+        parameters: AttractorParameters,
+        dt: number,
+        axes: RenderAxes,
+        extraBounds?: THREE.Box3,
+    ): THREE.Box3 {
+        window.clearTimeout(this.extendedFitTimer);
+        const bounds = this.measure(start, definition, parameters, dt, axes);
+        const pendingStart = Array.from(start);
+        const pendingParameters = { ...parameters };
+        const pendingAxes = [...axes] as RenderAxes;
+        const pendingBounds = extraBounds?.clone();
+        this.extendedFitTimer = window.setTimeout(() => {
+            if (this.adjusted) return;
+            const extended = sampleCameraTrajectory(
+                pendingStart,
+                definition,
+                pendingParameters,
+                dt,
+                pendingAxes,
+                MAX_CAMERA_FIT_STEPS,
+                true,
+            );
+            this.applyFit(
+                extended.points,
+                extended.bounds,
+                pendingStart.length,
+                pendingBounds,
+            );
+        }, EXTENDED_FIT_DELAY_MS);
+        return bounds;
+    }
+
+    private applyFit(
+        samplePoints: Float64Array,
+        trajectoryBounds: THREE.Box3,
+        dimensions: number,
+        extraBounds?: THREE.Box3,
+    ): THREE.Box3 {
+        this.clearControlMomentum();
+        const points = new Float64Array((samplePoints.length / 3 + 8) * 3);
+        points.set(samplePoints);
+        let pointCount = samplePoints.length / 3;
+        const direction = dimensions === 2
             ? new THREE.Vector3(0, 0, 1)
             : new THREE.Vector3(0.6, 0.35, 1).normalize();
         const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
         const up = new THREE.Vector3().crossVectors(direction, right);
-        const trajectoryBounds = new THREE.Box3();
-        trajectoryBounds.min.set(Infinity, Infinity, Infinity);
-        trajectoryBounds.max.set(-Infinity, -Infinity, -Infinity);
-        let pointCount = 0;
-
-        for (let index = 0; index < sampleCount; index++) {
-            rk4(sample, definition.derivative, parameters, dt);
-            if (!isStateValid(sample) || !isStateRenderable(sample, origin)) {
-                copyState(sample, start);
-            }
-            projectState(sample, axes, origin, points, pointCount * 3);
-            const localX = points[pointCount * 3];
-            const localY = points[pointCount * 3 + 1];
-            const localZ = points[pointCount * 3 + 2];
-            trajectoryBounds.min.x = Math.min(trajectoryBounds.min.x, localX);
-            trajectoryBounds.min.y = Math.min(trajectoryBounds.min.y, localY);
-            trajectoryBounds.min.z = Math.min(trajectoryBounds.min.z, localZ);
-            trajectoryBounds.max.x = Math.max(trajectoryBounds.max.x, localX);
-            trajectoryBounds.max.y = Math.max(trajectoryBounds.max.y, localY);
-            trajectoryBounds.max.z = Math.max(trajectoryBounds.max.z, localZ);
-            pointCount++;
-        }
         if (extraBounds) {
             for (let index = 0; index < 8; index++) {
                 const offset = pointCount * 3;
@@ -149,10 +215,10 @@ export class SimulationCamera {
         }
 
         if (!extraBounds && pointCount > 0) {
-            this.fittedPoints = points.slice(0, sampleCount * 3);
+            this.fittedPoints = samplePoints.slice();
             this.fittedCenter.copy(trajectoryBounds.getCenter(new THREE.Vector3()));
             this.fittedRadius = 0;
-            for (let index = 0; index < sampleCount; index++) {
+            for (let index = 0; index < pointCount; index++) {
                 const offset = index * 3;
                 const dx = points[offset] - this.fittedCenter.x;
                 const dy = points[offset + 1] - this.fittedCenter.y;
@@ -345,6 +411,7 @@ export class SimulationCamera {
     }
 
     dispose(): void {
+        window.clearTimeout(this.extendedFitTimer);
         this.controls.removeEventListener('start', this.onControlsStart);
         this.controls.removeEventListener('end', this.onControlsEnd);
         this.controls.dispose();

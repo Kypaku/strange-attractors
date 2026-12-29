@@ -14,6 +14,7 @@ import {
     createFrameCamera,
     fitFrameCameraToChunks,
     fitFrameCameraToTemporalSamples,
+    fitStillCameraToChunks,
     sampleTemporalFitChunks,
 } from './frameCamera';
 import type { TemporalFitSample } from './frameCamera';
@@ -124,6 +125,16 @@ export class DensityCanvas {
         this.initialTarget.copy(target);
     }
 
+    fitCameraForStill(chunks: DensityChunk[]): void {
+        if (!fitStillCameraToChunks(
+            this.camera,
+            this.initialTarget,
+            this.source.camera,
+            chunks,
+        )) return;
+        this.initialPosition.copy(this.camera.position);
+    }
+
     fitCameraToTemporalSamples(samples: TemporalFitSample[]): void {
         if (!this.settings.fitForTurns) return;
         const target = fitFrameCameraToTemporalSamples(
@@ -140,12 +151,14 @@ export class DensityCanvas {
     sampleCameraFitChunks(
         chunks: DensityChunk[],
         turns: number[],
+        share?: number,
     ): DensityChunk {
         return sampleTemporalFitChunks(
             this.camera,
             this.initialTarget,
             chunks,
             turns,
+            share,
         );
     }
 

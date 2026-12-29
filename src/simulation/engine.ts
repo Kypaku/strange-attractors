@@ -170,7 +170,7 @@ export class AttractorSimulation {
 
     setParameter(key: string, value: number): void {
         this.state.parameters[key] = value;
-        this.rebuild(false);
+        this.rebuild(this.camera.wasAdjusted ? false : 'settled');
     }
 
     setDt(value: number): void {
@@ -385,7 +385,7 @@ export class AttractorSimulation {
         );
     }
 
-    private rebuild(fit: boolean): void {
+    private rebuild(fit: boolean | 'settled'): void {
         this.simulationTime = 0;
         rebuildSimulation({
             state: this.state,

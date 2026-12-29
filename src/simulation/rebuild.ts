@@ -24,7 +24,7 @@ interface RebuildContext {
     projections: ProjectionGraphRenderer;
     projectionOrigin: number[];
     projectionBounds: THREE.Box3;
-    fit: boolean;
+    fit: boolean | 'settled';
     onDiagnostic: (value: SimulationDiagnostic) => void;
 }
 
@@ -73,16 +73,13 @@ export function rebuildSimulation(context: RebuildContext): void {
     ]);
     context.particles.setRenderOrigin(start);
     if (context.fit) {
-        bounds = context.camera.fit(
-            start,
-            definition,
-            state.parameters,
-            step,
-            state.axes,
-        );
+        const fitCamera = context.fit === 'settled'
+            ? context.camera.fitSettled.bind(context.camera)
+            : context.camera.fit.bind(context.camera);
+        bounds = fitCamera(start, definition, state.parameters, step, state.axes);
         context.coordinateGrid.update(bounds);
         if (state.coordinateGrid) {
-            context.camera.fit(
+            fitCamera(
                 start,
                 definition,
                 state.parameters,
