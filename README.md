@@ -39,6 +39,7 @@ and three.js to calculate and show live trajectories.
 - Copyable links carry the displayed system and most viewer settings. Parameters
   can also be saved to and loaded from JSON files.
 - English and Russian interfaces.
+- A bilingual library of scientific papers and related applications.
 
 Numerical inputs have no upper limit. Very large values can freeze the tab.
 

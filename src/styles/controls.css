@@ -291,6 +291,25 @@ select {
     margin-top: 8px;
 }
 
+.library-button {
+    display: block;
+    box-sizing: border-box;
+    padding: 8px 0;
+    border: 1px solid #2c3652;
+    border-radius: 8px;
+    color: #d7dce5;
+    background: #161d2e;
+    font-size: 13.5px;
+    text-align: center;
+    text-decoration: none;
+}
+
+.library-button:hover {
+    border-color: #3a466a;
+    color: #d7dce5;
+    background: #1e2740;
+}
+
 button {
     flex: 1;
     padding: 8px 0;

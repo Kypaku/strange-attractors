@@ -14,3 +14,4 @@
   attractors, with optional parameter changes.
 - Use the interface in English or Russian.
 - Resize and remember the left control panel.
+- Add a bilingual Library with scientific papers and related applications.

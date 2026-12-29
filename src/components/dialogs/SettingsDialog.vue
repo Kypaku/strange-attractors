@@ -131,6 +131,14 @@ const frameRate = (value: number): boolean =>
     >
         {{ t('Settings') }}
     </button>
+    <a
+        class="settings-button library-button"
+        href="./library/index.html"
+        target="_blank"
+        rel="noopener noreferrer"
+    >
+        {{ t('Library') }}
+    </a>
 
     <dialog
         ref="dialog"

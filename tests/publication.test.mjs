@@ -13,6 +13,12 @@ const citation = read('CITATION.cff');
 const changelog = read('docs/CHANGELOG.md');
 const sitemap = read('public/sitemap.xml');
 const address = 'https://kypaku.github.io/pages/sa2027/';
+const sitemapAddresses = [
+    address,
+    `${address}library/`,
+    `${address}library/papers/`,
+    `${address}library/apps/`,
+];
 
 function meta(key) {
     const expression = new RegExp(
@@ -42,7 +48,7 @@ describe('publication metadata', () => {
         assert.equal(jsonLd().softwareVersion, '__APP_VERSION__');
     });
 
-    it('agrees on the only canonical page address', () => {
+    it('agrees on all canonical page addresses', () => {
         assert.ok(html.includes(`<link rel="canonical" href="${address}">`));
         assert.equal(meta('og:url'), address);
         assert.equal(jsonLd().url, address);
@@ -50,7 +56,7 @@ describe('publication metadata', () => {
             [...sitemap.matchAll(/<loc>([^<]*)<\/loc>/g)].map(
                 (match) => match[1],
             ),
-            [address],
+            sitemapAddresses,
         );
     });
 
