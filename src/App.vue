@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import ControlPanel from './components/controls/ControlPanel.vue';
+import PanelResizer from './components/layout/PanelResizer.vue';
 import ViewerOverlay from './components/controls/ViewerOverlay.vue';
 import { useParameterApplication } from './composables/useParameterApplication';
 import { useSettings } from './composables/useSettings';
@@ -205,5 +206,6 @@ function persistParameters(): void {
         @reset="reset"
         @suspend-render="simulation?.setRenderSuspended($event)"
     />
+    <PanelResizer />
     <ViewerOverlay :view="view" :fps="fps" :link-notice="linkNotice" />
 </template>

@@ -27,6 +27,7 @@ and three.js to calculate and show live trajectories.
   than three dimensions let you choose the three displayed axes.
 - Adjustable parameters, integration step, particles, tail, and speed.
   “Maximum” runs as fast as the browser can.
+- A resizable, remembered left control panel with pointer and keyboard access.
 - Built-in and custom palettes, line or point trajectories, a camera grid, and
   camera rotation.
 - Large PNG stills with line or point trajectories.

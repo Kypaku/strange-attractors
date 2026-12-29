@@ -22,8 +22,7 @@
 
 @media (max-width: 700px) {
     #panel {
-        box-sizing: border-box;
-        width: min(240px, 55vw);
+        width: var(--panel-width);
         padding: 12px;
     }
 

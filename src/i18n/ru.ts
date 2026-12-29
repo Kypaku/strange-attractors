@@ -75,6 +75,7 @@ const ru: Record<string, string> = {
     'Pause': 'Пауза',
     'Resume': 'Продолжить',
     'Reset': 'Сброс',
+    'Resize control panel': 'Изменить ширину панели управления',
     'Settings': 'Настройки',
     'Close settings': 'Закрыть настройки',
     'Language': 'Язык',

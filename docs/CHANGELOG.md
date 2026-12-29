@@ -13,3 +13,4 @@
 - Render large PNG stills and create WebM or MP4 videos of particles or whole
   attractors, with optional parameter changes.
 - Use the interface in English or Russian.
+- Resize and remember the left control panel.

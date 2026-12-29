@@ -3,10 +3,12 @@
     top: 0;
     left: 0;
     bottom: 0;
-    width: 300px;
+    width: var(--panel-width, 300px);
+    box-sizing: border-box;
     padding: 16px 16px 24px;
     background: linear-gradient(180deg, #10141d, #0a0d13);
-    border-right: 1px solid #222a3a;
+    border-right: 1px solid transparent;
+    overflow-x: hidden;
     overflow-y: auto;
     z-index: 5;
 }
@@ -41,12 +43,15 @@ h1 {
 }
 
 .lv label {
+    min-width: 0;
     color: #8b93a3;
     font-size: 12.5px;
+    overflow-wrap: anywhere;
 }
 
 .control-value {
     box-sizing: border-box;
+    flex: 0 1 96px;
     width: 96px;
     height: 20px;
     padding: 0 3px;
@@ -307,6 +312,10 @@ button:hover {
     display: flex;
     align-items: center;
     gap: 6px;
+}
+
+.axes-control {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .axes-control label {
