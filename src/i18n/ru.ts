@@ -113,6 +113,42 @@ const ru: Record<string, string> = {
     'Halvorsen': 'Халворсен',
     'Cyclically symmetric, with three curved “wings.”':
         'Циклически симметричный; три изогнутых «крыла».',
+    'Chen': 'Чен',
+    'Three coupled equations form a broad, two-lobed trajectory.':
+        'Три связанных уравнения образуют широкую траекторию с двумя лепестками.',
+    'Lü': 'Лю',
+    'A smooth, folded two-wing trajectory with nonlinear x-z coupling.':
+        'Плавная, сложенная траектория с двумя крыльями и нелинейной связью x-z.',
+    'Dadras': 'Дадрас',
+    'A sharply folded orbit is driven by three quadratic coupling terms.':
+        'Резко сложенная орбита задаётся тремя квадратичными связями.',
+    'Chen–Lee': 'Чен–Ли',
+    'Quadratic coupling produces a narrow, looping orbit above the xy plane.':
+        'Квадратичная связь образует узкую петляющую орбиту над плоскостью xy.',
+    'Four-wing': 'Четыре крыла',
+    'Quadratic terms bend the trajectory into four compact lobes.':
+        'Квадратичные члены изгибают траекторию в четыре компактных лепестка.',
+    'Sprott B': 'Спротт B',
+    'A sparse set of products and constants makes a compact curved orbit.':
+        'Небольшой набор произведений и констант образует компактную изогнутую орбиту.',
+    'Rucklidge': 'Раклидж',
+    'A symmetric double-scroll-like orbit rises and falls through z.':
+        'Симметричная орбита с двумя завитками поднимается и опускается по z.',
+    'Burke–Shaw': 'Бёрк–Шоу',
+    'A rotationally paired x-y flow traces two small, dense lobes.':
+        'Вращательно-сопряжённый поток x-y рисует два небольших плотных лепестка.',
+    'Newton–Leipnik': 'Ньютон–Лейпник',
+    'Crossed quadratic terms create a small, interwoven multi-lobed orbit.':
+        'Перекрёстные квадратичные члены создают небольшую переплетённую многолепестковую орбиту.',
+    'Arneodo': 'Арнеодо',
+    'A cubic term drives a broad orbit through several alternating folds.':
+        'Кубический член ведёт широкую орбиту через несколько чередующихся складок.',
+    'Chua': 'Чуа',
+    'A piecewise-linear nonlinearity bends the flow into two linked scrolls.':
+        'Кусочно-линейная нелинейность изгибает поток в два связанных завитка.',
+    'Sakarya': 'Сакарья',
+    'Sign-changing quadratic feedback forms a wide, vertically folded orbit.':
+        'Квадратичная обратная связь со сменой знака образует широкую вертикально сложенную орбиту.',
     'Custom equation': 'Своё уравнение',
     'A general polynomial system of degree three.':
         'Общая полиномиальная система третьей степени.',

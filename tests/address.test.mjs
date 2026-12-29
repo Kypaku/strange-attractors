@@ -38,7 +38,7 @@ function assertRoundTrip(value) {
 }
 
 describe('address parameter conversion', () => {
-    for (const key of ['lorenz', 'rossler', 'aizawa', 'thomas', 'halvorsen']) {
+    for (const key of definitions.ATTRACTOR_KEYS.filter(key => key !== 'custom')) {
         it(`round-trips ${key}`, () => {
             const value = schema.createDefaultParameters();
             value.attractor = key;

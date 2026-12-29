@@ -2,7 +2,7 @@
 
 ## 0.1.0 — 2026-12-29
 
-- Explore five built-in systems and custom polynomial equations from 2D to
+- Explore seventeen built-in systems and custom polynomial equations from 2D to
   larger systems.
 - Switch among 3D, 2D projections, and coordinate-time graphs, and choose axes
   for higher-dimensional systems.

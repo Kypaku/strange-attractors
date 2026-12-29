@@ -20,7 +20,9 @@ and three.js to calculate and show live trajectories.
 
 ## Features
 
-- Five built-in systems: Lorenz, Rössler, Aizawa, Thomas, and Halvorsen.
+- Seventeen built-in systems: Lorenz, Rössler, Aizawa, Thomas, Halvorsen,
+  Chen, Lü, Dadras, Chen–Lee, Four-wing, Sprott B, Rucklidge, Burke–Shaw,
+  Newton–Leipnik, Arneodo, Chua, and Sakarya.
 - Custom cubic polynomial equations from 2D upward. The dimension selector
   offers 2D to 6D, then “Other” for a custom count.
 - 3D views, 2D projections, and 1D coordinate-time graphs. Systems with more

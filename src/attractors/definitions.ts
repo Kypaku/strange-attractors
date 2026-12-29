@@ -2,6 +2,9 @@ import {
     DEFAULT_CUSTOM_PARAMETERS,
     polynomialDerivative,
 } from './equation/polynomial';
+import { COUPLED_SYSTEMS } from './systems/coupled';
+import { CROSSED_SYSTEMS } from './systems/crossed';
+import { WING_SYSTEMS } from './systems/wings';
 
 export const ATTRACTOR_KEYS = [
     'lorenz',
@@ -9,6 +12,18 @@ export const ATTRACTOR_KEYS = [
     'aizawa',
     'thomas',
     'halvorsen',
+    'chen',
+    'lu',
+    'dadras',
+    'chen-lee',
+    'four-wing',
+    'sprott-b',
+    'rucklidge',
+    'burke-shaw',
+    'newton-leipnik',
+    'arneodo',
+    'chua',
+    'sakarya',
     'custom',
 ] as const;
 
@@ -147,6 +162,9 @@ export const ATTRACTORS: Record<AttractorKey, AttractorDefinition> = {
         dimensions: 3,
         start: [-1, 0, 0],
     }),
+    ...COUPLED_SYSTEMS,
+    ...WING_SYSTEMS,
+    ...CROSSED_SYSTEMS,
     custom: {
         name: 'Custom equation',
         description: 'A general polynomial system of degree three.',

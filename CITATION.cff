@@ -6,7 +6,8 @@ abstract: >-
   An interactive WebGL viewer for strange attractors with live trajectories,
   3D, 2D, and coordinate-time views, editable polynomial equations in any
   dimension from 2D, custom palettes, parameter files and links, PNG stills,
-  and MP4 or WebM videos with optional parameter changes.
+  and MP4 or WebM videos with optional parameter changes. Includes seventeen
+  built-in chaotic systems.
 authors:
   - given-names: Andrey
     family-names: Kypaku

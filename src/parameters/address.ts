@@ -123,7 +123,9 @@ function paletteId(palette: CustomPalette): string {
 }
 
 function encodedParameterKey(attractor: AttractorKey, key: string): string {
-    return key === 'a' ? `p_${attractor}_${key}` : key;
+    return key === 'a' || key === 'v'
+        ? `p_${attractor}_${key}`
+        : key;
 }
 
 function appendSelectedAttractor(
