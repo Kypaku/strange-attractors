@@ -40,6 +40,10 @@ function storedLanguage(): Locale | 'auto' {
 
 function applyLanguage(locale: Locale): void {
     document.documentElement.lang = locale;
+    const title = locale === 'ru'
+        ? document.body.dataset.titleRu
+        : document.body.dataset.titleEn;
+    if (title) document.title = title;
     for (const node of languageNodes) {
         node.hidden = node.dataset.language !== locale;
     }

@@ -52,6 +52,7 @@ export interface AttractorDefinition {
     derivative: Derivative;
     dimensions: number;
     start: readonly number[];
+    cameraDirection?: readonly [number, number, number];
     parameters: AttractorParameters;
 }
 

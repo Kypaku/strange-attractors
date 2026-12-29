@@ -59,6 +59,13 @@ describe('built-in systems', () => {
         );
     });
 
+    it('only overrides the Chua camera direction', () => {
+        assert.deepEqual([...ATTRACTORS.chua.cameraDirection], [0.64, 0, -0.77]);
+        for (const key of ATTRACTOR_KEYS.filter(key => key !== 'chua')) {
+            assert.equal(ATTRACTORS[key].cameraDirection, undefined, key);
+        }
+    });
+
     for (const key of ATTRACTOR_KEYS.filter(key => key !== 'custom')) {
         it(`${key} has a finite default orbit`, () => {
             const system = ATTRACTORS[key];

@@ -5,17 +5,23 @@ import { PAPER_SECTIONS } from './content/papers.mjs';
 const SITE = 'https://kypaku.github.io/pages/sa2027';
 const PAGES = {
     library: {
-        title: 'SA2027 Library',
+        title: { en: 'SA2027 Library', ru: 'Библиотека SA2027' },
         description: 'Scientific papers and related applications for studying and visualizing strange attractors.',
         canonical: `${SITE}/library/`,
     },
     papers: {
-        title: 'Scientific Papers — SA2027 Library',
+        title: {
+            en: 'Scientific Papers — SA2027 Library',
+            ru: 'Научные статьи — библиотека SA2027',
+        },
         description: 'A bilingual reading list on strange attractors, hyperchaos, numerical calculation, visualization, and chaos measurement.',
         canonical: `${SITE}/library/papers/`,
     },
     apps: {
-        title: 'Other Applications — SA2027 Library',
+        title: {
+            en: 'Other Applications — SA2027 Library',
+            ru: 'Другие приложения — библиотека SA2027',
+        },
         description: 'Related browser tools, desktop programs, and libraries for strange attractors and dynamical systems.',
         canonical: `${SITE}/library/apps/`,
     },
@@ -25,6 +31,17 @@ const OPEN_IN_APP = {
     lorenz: '../../index.html#v=1&a=lorenz',
     rossler76: '../../index.html#v=1&a=rossler',
     thomas: '../../index.html#v=1&a=thomas',
+    chen: '../../index.html#v=1&a=chen',
+    lu: '../../index.html#v=1&a=lu',
+    dadras: '../../index.html#v=1&a=dadras',
+    'chen-lee': '../../index.html#v=1&a=chen-lee',
+    'four-wing': '../../index.html#v=1&a=four-wing',
+    rucklidge: '../../index.html#v=1&a=rucklidge',
+    'burke-shaw': '../../index.html#v=1&a=burke-shaw',
+    'newton-leipnik': '../../index.html#v=1&a=newton-leipnik',
+    arneodo: '../../index.html#v=1&a=arneodo',
+    chua: '../../index.html#v=1&a=chua',
+    sprott94: '../../index.html#v=1&a=sprott-b',
     rossler79: '../../index.html#v=1&a=custom&dims=4&start=-10%2C-6%2C0%2C10'
         + '&eq=dw_w%3A0.05%3Bdw_z%3A-0.5%3Bdx_y%3A-1%3Bdx_z%3A-1'
         + '%3Bdy_w%3A1%3Bdy_x%3A1%3Bdy_y%3A0.25%3Bdz_one%3A3%3Bdz_xz%3A1'
@@ -36,6 +53,18 @@ const EQUATION_LABELS = {
     yes: { en: 'Yes', ru: 'Да' },
     no: { en: 'No', ru: 'Нет' },
     notStated: { en: 'Not stated', ru: 'Не указано' },
+    javascriptText: {
+        en: 'Yes, as JavaScript-style text',
+        ru: 'Да, текстом в стиле JavaScript',
+    },
+    sliders: {
+        en: 'No, four parameter sliders',
+        ru: 'Нет, четыре ползунка параметров',
+    },
+    editableCode: {
+        en: 'Yes, by editing the code',
+        ru: 'Да, правкой кода',
+    },
 };
 
 function escapeHtml(value) {
@@ -130,11 +159,17 @@ function startList(section) {
     );
     return `<ul class="start-list">${section.startLinks.map(id => {
         const entry = entries.get(id);
-        return `<li><a href="#${id}">${escapeHtml(entry.authors)} — ${escapeHtml(entry.title)}</a></li>`;
+        const authors = typeof entry.authors === 'string'
+            ? escapeHtml(entry.authors)
+            : bilingual(entry.authors);
+        return `<li><a href="#${id}">${authors} — ${escapeHtml(entry.title)}</a></li>`;
     }).join('')}</ul>`;
 }
 
 function paperEntry(entry) {
+    const authors = typeof entry.authors === 'string'
+        ? escapeHtml(entry.authors)
+        : bilingual(entry.authors);
     const source = entry.link === 'notEstablished'
         ? `<span class="source-unavailable">${bilingual({
             en: 'Original source not established',
@@ -150,7 +185,7 @@ function paperEntry(entry) {
         })}</a>`
         : '';
     return `<article class="reference" id="${entry.id}">
-      <p class="reference-authors">${escapeHtml(entry.authors)}</p>
+      <p class="reference-authors">${authors}</p>
       <h3>${escapeHtml(entry.title)}</h3>
       <p class="reference-publication">${escapeHtml(entry.publication)}</p>
       <p>${bilingual(entry.about)}</p>
@@ -163,8 +198,8 @@ function papersBody() {
       <p class="eyebrow">${bilingual({ en: 'Library', ru: 'Библиотека' })}</p>
       <h1>${bilingual({ en: 'Scientific papers', ru: 'Научные статьи' })}</h1>
       <p class="lead">${bilingual({
-            en: 'A reading list assembled from the project’s source notes.',
-            ru: 'Список для чтения, собранный из рабочих материалов проекта.',
+            en: 'Papers and books on strange attractors, from the first systems to recent work.',
+            ru: 'Статьи и книги о странных аттракторах: от первых систем до свежих работ.',
         })}</p>
       <p class="scope-note">${bilingual({
             en: 'The short descriptions follow abstracts and generally known facts.',
@@ -178,6 +213,7 @@ function papersBody() {
         ${section.intro ? `<p class="section-intro">${bilingual(section.intro)}</p>` : ''}
         ${startList(section)}
         <div class="reference-list">${section.entries.map(paperEntry).join('')}</div>
+        ${section.outro ? `<p class="section-intro">${bilingual(section.outro)}</p>` : ''}
       </section>`).join('')}
     </main>`;
 }
@@ -191,10 +227,12 @@ function appEntry(entry) {
       <h3>${external(website, entry.name)}</h3>
       <p>${bilingual(entry.features)}</p>
       <dl>
-        <div><dt>${bilingual({ en: 'Own equation', ru: 'Свое уравнение' })}</dt>
+        <div><dt>${bilingual({ en: 'Own equation', ru: 'Своё уравнение' })}</dt>
           <dd>${bilingual(EQUATION_LABELS[entry.equation])}</dd></div>
-        <div><dt>${bilingual({ en: 'Technology', ru: 'Технология' })}</dt>
-          <dd>${bilingual(entry.technology)}</dd></div>
+        ${entry.technology
+            ? `<div><dt>${bilingual({ en: 'Technology', ru: 'Технология' })}</dt>
+          <dd>${bilingual(entry.technology)}</dd></div>`
+            : ''}
       </dl>
       ${code ? `<p class="code-link">${code}</p>` : ''}
     </article>`;
@@ -229,8 +267,13 @@ export function renderLibraryPage(html, page) {
         ? homeBody()
         : page === 'papers' ? papersBody() : appsBody();
     return html
-        .replaceAll('__PAGE_TITLE__', escapeHtml(metadata.title))
+        .replaceAll('__PAGE_TITLE__', escapeHtml(metadata.title.en))
         .replaceAll('__PAGE_DESCRIPTION__', escapeHtml(metadata.description))
         .replaceAll('__CANONICAL__', metadata.canonical)
+        .replace(
+            '<body>',
+            `<body data-title-en="${escapeHtml(metadata.title.en)}"`
+            + ` data-title-ru="${escapeHtml(metadata.title.ru)}">`,
+        )
         .replace('<!--__LIBRARY_BODY__-->', `${header(page)}${body}`);
 }

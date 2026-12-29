@@ -10,7 +10,7 @@ const panelWidth = await import(`data:text/javascript;base64,${source}`);
 
 describe('panel width calculations', () => {
     it('uses the existing responsive standard width', () => {
-        assert.equal(panelWidth.standardPanelWidth(1280), 300);
+        assert.equal(panelWidth.standardPanelWidth(1280), 333);
         assert.equal(panelWidth.standardPanelWidth(700), 240);
         assert.equal(panelWidth.standardPanelWidth(400), 220);
     });

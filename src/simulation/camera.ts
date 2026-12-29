@@ -13,6 +13,17 @@ const CONTROLS_DAMPING_FACTOR = 0.08;
 const CONTROLS_REFERENCE_FPS = 60;
 const MAX_CAMERA_FIT_STEPS = 200000;
 const EXTENDED_FIT_DELAY_MS = 80;
+const DEFAULT_CAMERA_DIRECTION = [0.6, 0.35, 1] as const;
+
+function initialCameraDirection(
+    dimensions: number,
+    definition: AttractorDefinition,
+): THREE.Vector3 {
+    const direction = dimensions === 2
+        ? [0, 0, 1] as const
+        : definition.cameraDirection ?? DEFAULT_CAMERA_DIRECTION;
+    return new THREE.Vector3(...direction).normalize();
+}
 
 export class SimulationCamera {
     readonly camera = new THREE.PerspectiveCamera(50, 1, 0.1, 5000);
@@ -117,7 +128,7 @@ export class SimulationCamera {
         const result = this.applyFit(
             initial.points,
             initial.bounds,
-            start.length,
+            initialCameraDirection(start.length, definition),
             extraBounds,
         );
         const initialCount = initial.points.length / 3;
@@ -141,7 +152,7 @@ export class SimulationCamera {
                     this.applyFit(
                         extended.points,
                         extended.bounds,
-                        pendingStart.length,
+                        initialCameraDirection(pendingStart.length, definition),
                         pendingBounds,
                     );
                 }
@@ -178,7 +189,7 @@ export class SimulationCamera {
             this.applyFit(
                 extended.points,
                 extended.bounds,
-                pendingStart.length,
+                initialCameraDirection(pendingStart.length, definition),
                 pendingBounds,
             );
         }, EXTENDED_FIT_DELAY_MS);
@@ -188,16 +199,13 @@ export class SimulationCamera {
     private applyFit(
         samplePoints: Float64Array,
         trajectoryBounds: THREE.Box3,
-        dimensions: number,
+        direction: THREE.Vector3,
         extraBounds?: THREE.Box3,
     ): THREE.Box3 {
         this.clearControlMomentum();
         const points = new Float64Array((samplePoints.length / 3 + 8) * 3);
         points.set(samplePoints);
         let pointCount = samplePoints.length / 3;
-        const direction = dimensions === 2
-            ? new THREE.Vector3(0, 0, 1)
-            : new THREE.Vector3(0.6, 0.35, 1).normalize();
         const right = new THREE.Vector3(0, 1, 0).cross(direction).normalize();
         const up = new THREE.Vector3().crossVectors(direction, right);
         if (extraBounds) {

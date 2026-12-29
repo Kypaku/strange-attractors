@@ -3,7 +3,8 @@
     top: 0;
     left: 0;
     bottom: 0;
-    width: var(--panel-width, 300px);
+    width: var(--panel-width, 333px);
+    container-type: inline-size;
     box-sizing: border-box;
     padding: 16px 16px 24px;
     background: linear-gradient(180deg, #10141d, #0a0d13);
@@ -385,4 +386,15 @@ button:hover {
     color: #ffd8a8;
     font-size: 12px;
     line-height: 1.4;
+}
+
+@container (max-width: 280px) {
+    .view-control {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .view-control label {
+        box-sizing: border-box;
+        width: 100%;
+    }
 }

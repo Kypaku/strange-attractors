@@ -59,6 +59,7 @@ export const CROSSED_SYSTEMS = {
         },
         dimensions: 3,
         start: [0.7, 0, 0],
+        cameraDirection: [0.64, 0, -0.77],
     }),
     sakarya: defineSystem({
         name: 'Sakarya',

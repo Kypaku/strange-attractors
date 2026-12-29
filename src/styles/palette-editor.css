@@ -237,7 +237,7 @@ button:disabled {
     border-top: 1px solid #222a3a;
 }
 
-@media (max-width: 700px) {
+@container (max-width: 280px) {
     .palette-select-row {
         grid-template-columns: minmax(0, 1fr);
     }
@@ -245,7 +245,9 @@ button:disabled {
     .palette-editor-button {
         width: 100%;
     }
+}
 
+@media (max-width: 700px) {
     .palette-editor-dialog {
         width: calc(100vw - 24px);
         max-height: calc(100vh - 16px);

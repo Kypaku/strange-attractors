@@ -11,20 +11,7 @@ const application = (
     code: code ?? 'none',
     features,
     equation,
-    technology: {
-        'Not stated': { en: 'Not stated', ru: 'Не указано' },
-        'JavaScript-style equation text': {
-            en: 'JavaScript-style equation text',
-            ru: 'Текст уравнения в стиле JavaScript',
-        },
-        'Four parameter sliders': {
-            en: 'Four parameter sliders',
-            ru: 'Четыре ползунка параметров',
-        },
-        'WebGPU notebook; editable code': {
-            en: 'WebGPU notebook; editable code',
-            ru: 'Ноутбук WebGPU; код можно менять',
-        },
+    technology: technology === 'Not stated' ? undefined : {
         'Windows, Matlab integration': {
             en: 'Windows, Matlab integration',
             ru: 'Windows, интеграция с Matlab',
@@ -44,7 +31,7 @@ export const APPLICATION_GROUPS = [
             application('Phase Space', 'phaseSpace', 'phaseSpaceCode', {
                 en: 'Shows 3D phase portraits and groups of points with nearby starting positions.',
                 ru: 'Показывает 3D-фазовые портреты и наборы точек с близкими начальными положениями.',
-            }, 'yes', 'JavaScript-style equation text'),
+            }, 'javascriptText', 'Not stated'),
             application('flowfield', 'flowfield', 'flowfieldCode', {
                 en: 'Runs up to one million particles on WebGPU, with nine systems, tails, and the full state in a link.',
                 ru: 'До миллиона частиц на WebGPU, девять систем, хвосты и полное состояние в ссылке.',
@@ -52,7 +39,7 @@ export const APPLICATION_GROUPS = [
             application('Strange Attractor Lab', 'attractorLab', 'attractorLabCode', {
                 en: 'Provides density maps, Lyapunov exponents, smooth parameter changes, and PNG output.',
                 ru: 'Карты плотности, показатели Ляпунова, плавная смена параметров и вывод PNG.',
-            }, 'no', 'Four parameter sliders'),
+            }, 'sliders', 'Not stated'),
             application('Strange Attractors, Shashank Tomar', 'shashank', null, {
                 en: 'Article with particles rendered in three.js and calculated on the GPU.',
                 ru: 'Статья с частицами на three.js и расчётом на видеокарте.',
@@ -60,7 +47,7 @@ export const APPLICATION_GROUPS = [
             application('Strange Attractors in WebGPU, Ricky Reusser', 'reusser', null, {
                 en: 'Explains a WebGPU notebook that calculates trajectories and draws their traces as lines.',
                 ru: 'Разбор с кодом: расчёт на WebGPU и рисование следов линиями.',
-            }, 'yes', 'WebGPU notebook; editable code'),
+            }, 'editableCode', 'WebGPU'),
             application('Syntopia StrangeAttractors', 'syntopia', 'syntopiaCode', {
                 en: 'Creates large images and exports geometry as STL or OBJ.',
                 ru: 'Создаёт большие снимки и экспортирует геометрию в STL или OBJ.',

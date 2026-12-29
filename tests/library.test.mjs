@@ -36,8 +36,13 @@ test('library records are complete, bilingual, and deduplicated', () => {
     const papers = PAPER_SECTIONS.flatMap(section => section.entries);
     assert.ok(papers.length > 25);
     for (const entry of papers) {
-        for (const field of ['id', 'authors', 'title', 'publication', 'link']) {
+        for (const field of ['id', 'title', 'publication', 'link']) {
             assert.ok(entry[field].trim(), `paper ${entry.id}: ${field}`);
+        }
+        if (typeof entry.authors === 'string') {
+            assert.ok(entry.authors.trim(), `paper ${entry.id}: authors`);
+        } else {
+            assertBilingual(entry.authors, `paper ${entry.id}: authors`);
         }
         assertBilingual(entry.about, `paper ${entry.id}: about`);
         if (entry.link !== 'notEstablished') assert.ok(LINKS[entry.link]);
@@ -51,7 +56,9 @@ test('library records are complete, bilingual, and deduplicated', () => {
         assert.ok(LINKS[entry.website], `application ${entry.name}: website`);
         if (entry.code !== 'none') assert.ok(LINKS[entry.code]);
         assertBilingual(entry.features, `application ${entry.name}: features`);
-        assertBilingual(entry.technology, `application ${entry.name}: technology`);
+        if (entry.technology) {
+            assertBilingual(entry.technology, `application ${entry.name}: technology`);
+        }
     }
     const sourceLinks = Object.values(LINKS);
     assert.equal(new Set(sourceLinks).size, sourceLinks.length);

@@ -1,6 +1,6 @@
 export const PANEL_WIDTH_STORAGE_KEY = 'strange-attractors:panel-width';
 export const MIN_PANEL_WIDTH = 200;
-export const STANDARD_PANEL_WIDTH = 300;
+export const STANDARD_PANEL_WIDTH = 333;
 export const MIN_PICTURE_WIDTH = 120;
 export const NARROW_PANEL_BREAKPOINT = 700;
 

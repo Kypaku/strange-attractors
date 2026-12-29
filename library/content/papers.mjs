@@ -8,7 +8,7 @@ export const PAPER_SECTIONS = [
         title: { en: 'Where to start', ru: 'С чего начать' },
         intro: {
             en: 'Start with Sprott for polynomial search, Yao for the numerical step, Kaboudian, Cherry and Fenton for browser-based GPU experiments, and Rössler for hyperchaos in four dimensions.',
-            ru: 'Начните со Спротта для поиска в многочленах, с Яо для численного шага, с Кабудяна, Черри и Фентона для экспериментов на видеокарте в браузере и с Рёсслера для четырёхмерного гиперхаоса.',
+            ru: 'Начните со Спротта для поиска в многочленах, с Яо для численного шага, с Кабудиана, Черри и Фентона для экспериментов на видеокарте в браузере и с Рёсслера для четырёхмерного гиперхаоса.',
         },
         startLinks: ['sprott93', 'yao', 'kaboudian', 'rossler79'],
         entries: [],
@@ -31,7 +31,7 @@ export const PAPER_SECTIONS = [
                     ru: 'Представлена компактная непрерывная хаотическая система с тремя переменными.',
                 }),
             paper('thomas', 'R. Thomas',
-                'Deterministic chaos seen in terms of feedback circuits: analysis, synthesis, «labyrinth chaos».',
+                'Deterministic chaos seen in terms of feedback circuits: analysis, synthesis, “labyrinth chaos”.',
                 'Int. J. Bifurcation Chaos 9(10), 1889–1905, 1999', 'thomas', {
                     en: 'Studies deterministic chaos through feedback circuits and the Thomas system.',
                     ru: 'Изучается детерминированный хаос через схемы обратной связи и система Томаса.',
@@ -39,16 +39,71 @@ export const PAPER_SECTIONS = [
             paper('aizawa', 'W. F. Langford',
                 'Numerical Studies of Torus Bifurcations.',
                 '285–295, 1984', 'langford', {
-                    en: 'A closely related system is commonly associated with this chapter; the original source of the Aizawa system is not established.',
-                    ru: 'Близкую систему часто связывают с этой главой; первоисточник системы Айзавы не установлен.',
+                    en: 'A closely related system is commonly associated with this chapter.',
+                    ru: 'Близкую систему часто связывают с этой главой.',
                 }),
-            paper('halvorsen', 'Original author not established',
-                'Original publication not established.',
-                'Source details not established', 'notEstablished', {
-                    en: 'A separate original publication for the Halvorsen system was not established in the notes.',
-                    ru: 'Отдельная первоисточная публикация для системы Халворсена в материалах не установлена.',
+            paper('chen', 'G. Chen, T. Ueta', 'Yet another chaotic attractor.',
+                'Int. J. Bifurcation Chaos 9(7), 1465–1466, 1999', 'chen', {
+                    en: 'The Chen system comes from this paper.',
+                    ru: 'Из этой статьи взята система Чена.',
+                }),
+            paper('lu', 'J. Lü, G. Chen', 'A new chaotic attractor coined.',
+                'Int. J. Bifurcation Chaos 12(3), 659–661, 2002', 'lu', {
+                    en: 'The Lü system comes from this paper.',
+                    ru: 'Из этой статьи взята система Лю.',
+                }),
+            paper('dadras', 'S. Dadras, H. R. Momeni',
+                'A novel three-dimensional autonomous chaotic system generating two, three and four-scroll attractors.',
+                'Phys. Lett. A 373(40), 3637–3642, 2009', 'dadras', {
+                    en: 'The Dadras system comes from this paper.',
+                    ru: 'Из этой статьи взята система Дадраса.',
+                }),
+            paper('chen-lee', 'H.-K. Chen, C.-I Lee',
+                'Anti-control of chaos in rigid body motion.',
+                'Chaos, Solitons & Fractals 21(4), 957–965, 2004', 'chen-lee', {
+                    en: 'The Chen–Lee system comes from this paper.',
+                    ru: 'Из этой статьи взята система Чена—Ли.',
+                }),
+            paper('four-wing', 'Z. Wang, Y. Sun, B. J. van Wyk, G. Qi, M. A. van Wyk',
+                'A 3-D four-wing attractor and its analysis.',
+                'Brazilian Journal of Physics 39(3), 547–553, 2009', 'four-wing', {
+                    en: 'The four-wing system comes from this paper.',
+                    ru: 'Из этой статьи взята четырёхкрылая система.',
+                }),
+            paper('rucklidge', 'A. M. Rucklidge',
+                'Chaos in models of double convection.',
+                'J. Fluid Mech. 237, 209–229, 1992', 'rucklidge', {
+                    en: 'The Rucklidge system comes from this paper.',
+                    ru: 'Из этой статьи взята система Раклиджа.',
+                }),
+            paper('burke-shaw', 'R. Shaw',
+                'Strange attractors, chaotic behavior, and information flow.',
+                'Z. Naturforsch. A 36(1), 80–112, 1981', 'burke-shaw', {
+                    en: 'The Burke–Shaw system comes from this paper.',
+                    ru: 'Из этой статьи взята система Бёрка—Шоу.',
+                }),
+            paper('newton-leipnik', 'R. B. Leipnik, T. A. Newton',
+                'Double strange attractors in rigid body motion with linear feedback control.',
+                'Phys. Lett. A 86(2), 63–67, 1981', 'newton-leipnik', {
+                    en: 'The Newton–Leipnik system comes from this paper.',
+                    ru: 'Из этой статьи взята система Ньютона—Лейпника.',
+                }),
+            paper('arneodo', 'A. Arneodo, P. Coullet, C. Tresser',
+                'Possible new strange attractors with spiral structure.',
+                'Commun. Math. Phys. 79(4), 573–579, 1981', 'arneodo', {
+                    en: 'The Arneodo system comes from this paper.',
+                    ru: 'Из этой статьи взята система Арнеодо.',
+                }),
+            paper('chua', 'T. Matsumoto', "A chaotic attractor from Chua's circuit.",
+                'IEEE Trans. Circuits Syst. 31(12), 1055–1058, 1984', 'chua', {
+                    en: 'The Chua system comes from this paper.',
+                    ru: 'Из этой статьи взята система Чуа.',
                 }),
         ],
+        outro: {
+            en: 'The original publications of the Aizawa, Halvorsen and Sakarya systems are not established.',
+            ru: 'Первоисточники систем Айзавы, Халворсена и Сакарья не установлены.',
+        },
     },
     {
         id: 'polynomials',
@@ -61,8 +116,8 @@ export const PAPER_SECTIONS = [
                 }),
             paper('sprott94', 'J. C. Sprott', 'Some simple chaotic flows.',
                 'Phys. Rev. E 50(2), R647–R650, 1994', 'sprott94', {
-                    en: 'Catalogues 19 simple systems with quadratic terms.',
-                    ru: 'Каталог из 19 простых систем с квадратичными членами.',
+                    en: 'The Sprott B system comes from this paper.',
+                    ru: 'Из этой статьи взята система Sprott B.',
                 }),
             paper('sprott97', 'J. C. Sprott', 'Simplest dissipative chaotic flow.',
                 'Phys. Lett. A 228(4–5), 271–274, 1997', 'sprott97', {
@@ -101,8 +156,8 @@ export const PAPER_SECTIONS = [
             paper('basios20', 'V. Basios, C. G. Antonopoulos, A. Latifi',
                 'Labyrinth chaos: Revisiting the elegant, chaotic, and hyperchaotic walks.',
                 'Chaos 30(11), 113129, 2020', 'basios20', {
-                    en: 'Examines elegant walks through chaotic and hyperchaotic behaviour.',
-                    ru: 'Рассматриваются элегантные блуждания через хаотическое и гиперхаотическое поведение.',
+                    en: 'Continues the study of labyrinth chaos, including hyperchaotic regimes.',
+                    ru: 'Продолжение исследований лабиринтного хаоса, включая гиперхаотические режимы.',
                 }),
             paper('kopp26', 'M. I. Kopp',
                 'A 6D hyperchaotic system with hidden attractors derived from Sprott’s time-reversible system.',
@@ -144,7 +199,7 @@ export const PAPER_SECTIONS = [
                     en: 'Offers an approachable introduction with open Python code.',
                     ru: 'Дано доступное введение с открытым кодом на Python.',
                 }),
-            paper('olszewski', 'M. Olszewski и др.',
+            paper('olszewski', { en: 'M. Olszewski et al.', ru: 'M. Olszewski и др.' },
                 'Visualizing the Template of a Chaotic Attractor.',
                 '2018', 'olszewski', {
                     en: 'Explores visualization of the template of a chaotic attractor.',
@@ -194,7 +249,7 @@ export const PAPER_SECTIONS = [
                     en: 'Describes numerical calculation of Lyapunov exponents when the equations are known.',
                     ru: 'Описан численный расчёт показателей Ляпунова при известных уравнениях.',
                 }),
-            paper('wolf', 'A. Wolf и др.',
+            paper('wolf', { en: 'A. Wolf et al.', ru: 'A. Wolf и др.' },
                 'Determining Lyapunov exponents from a time series.',
                 'Physica D 16(3), 285–317, 1985', 'wolf', {
                     en: 'Explains estimation of Lyapunov exponents from measured time-series data.',
