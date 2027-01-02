@@ -13,6 +13,7 @@ authors:
     family-names: Kypaku
 version: 0.2.0
 date-released: "2026-12-29"
+doi: 10.5281/zenodo.25760925
 license: MIT
 repository-code: "https://github.com/Kypaku/strange-attractors"
 url: "https://kypaku.github.io/pages/sa2027/"

@@ -70,13 +70,14 @@ keywords:
         );
     });
 
-    it('reads this repository without a DOI yet', () => {
+    it('reads this repository with its concept DOI', () => {
         const citation = parseCitation(
             readFileSync(new URL('../CITATION.cff', import.meta.url), 'utf8'),
         );
         assert.match(citation.title, /SA2027/);
         assert.equal(citation.version, packageJson.version);
-        assert.equal(citation.doi, undefined);
+        assert.equal(citation.doi, '10.5281/zenodo.25760925');
+        assert.equal(conceptId(citation), '25760925');
     });
 });
 

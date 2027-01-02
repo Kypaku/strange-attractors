@@ -61,3 +61,5 @@ The first command only prints metadata and never uploads. The second creates
 or updates a draft. Add `--publish` only after reviewing that draft in Zenodo.
 The token is read from `ZENODO_TOKEN`, then `~/.sa2027/zenodo-token`, then
 `~/.ca2026/zenodo-token`.
+The `doi` in `CITATION.cff` is the concept DOI and does not change between
+versions.

@@ -85,7 +85,9 @@ snippet added by the release script; a local copy has no visit counter.
 ## Citation
 
 Citation metadata is available in [`CITATION.cff`](CITATION.cff) and is copied
-into the production build.
+into the production build. The concept DOI
+[`10.5281/zenodo.25760925`](https://doi.org/10.5281/zenodo.25760925) always
+leads to the newest version.
 
 ## Licence
 
