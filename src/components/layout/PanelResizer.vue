@@ -5,6 +5,7 @@ import {
     clampPanelWidth,
     maximumPanelWidth,
     MIN_PANEL_WIDTH,
+    NARROW_PANEL_BREAKPOINT,
     PANEL_WIDTH_STORAGE_KEY,
     parseStoredPanelWidth,
     standardPanelWidth,
@@ -19,6 +20,9 @@ const shownWidth = computed(() => clampPanelWidth(
     viewportWidth.value,
 ));
 const maximumWidth = computed(() => maximumPanelWidth(viewportWidth.value));
+const narrow = computed(() =>
+    viewportWidth.value <= NARROW_PANEL_BREAKPOINT,
+);
 let pointerId: number | null = null;
 let pointerStart = 0;
 let widthStart = 0;
@@ -34,6 +38,10 @@ function readWidth(): number | null {
 }
 
 function displayWidth(): void {
+    if (narrow.value) {
+        document.documentElement.style.removeProperty('--panel-width');
+        return;
+    }
     document.documentElement.style.setProperty(
         '--panel-width',
         `${shownWidth.value}px`,
@@ -122,6 +130,11 @@ function keydown(event: KeyboardEvent): void {
 
 function windowResize(): void {
     viewportWidth.value = window.innerWidth;
+    if (narrow.value && pointerId !== null) {
+        dragging.value = false;
+        pointerId = null;
+        document.body.classList.remove('panel-resizing');
+    }
     displayWidth();
 }
 
@@ -136,6 +149,7 @@ onBeforeUnmount(() => {
 
 <template>
     <div
+        v-if="!narrow"
         ref="grip"
         class="panel-resizer"
         :class="{ 'panel-resizer--dragging': dragging }"

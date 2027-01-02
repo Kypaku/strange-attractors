@@ -8,6 +8,7 @@ import {
     cameraSampleCount,
     sampleCameraTrajectory,
 } from './cameraSampling';
+import { relativeCameraResize, type FittedCameraFrame } from './helpers/cameraResize';
 
 const CONTROLS_DAMPING_FACTOR = 0.08;
 const CONTROLS_REFERENCE_FPS = 60;
@@ -34,6 +35,8 @@ export class SimulationCamera {
     private readonly fittedCenter = new THREE.Vector3();
     private fittedRadius = 0;
     private fittedPoints = new Float64Array();
+    private readonly fittedTarget = new THREE.Vector3();
+    private fittedDistance = 0;
     private extendedFitTimer = 0;
 
     get target(): THREE.Vector3 {
@@ -70,9 +73,51 @@ export class SimulationCamera {
         this.autoRotate = value;
     }
 
-    resize(width: number, height: number): void {
+    resize(width: number, height: number, refit: boolean): void {
         this.camera.aspect = width / height;
         this.camera.updateProjectionMatrix();
+        if (!refit || this.fittedPoints.length === 0 || this.fittedDistance <= 0) {
+            return;
+        }
+        const position = this.camera.position.toArray();
+        const target = this.controls.target.toArray();
+        const adjusted = this.adjusted;
+        const previousFit = {
+            target: this.fittedTarget.toArray(),
+            distance: this.fittedDistance,
+        } as FittedCameraFrame;
+        const direction = this.camera.position.clone()
+            .sub(this.controls.target)
+            .normalize();
+        if (
+            !Number.isFinite(direction.x)
+            || !Number.isFinite(direction.y)
+            || !Number.isFinite(direction.z)
+        ) {
+            return;
+        }
+        const bounds = new THREE.Box3();
+        for (let index = 0; index < this.fittedPoints.length; index += 3) {
+            bounds.expandByPoint(new THREE.Vector3(
+                this.fittedPoints[index],
+                this.fittedPoints[index + 1],
+                this.fittedPoints[index + 2],
+            ));
+        }
+        this.applyFit(this.fittedPoints, bounds, direction);
+        const resized = relativeCameraResize(
+            { position, target },
+            previousFit as FittedCameraFrame,
+            {
+                target: this.fittedTarget.toArray(),
+                distance: this.fittedDistance,
+            },
+        );
+        this.controls.target.fromArray(resized.target);
+        this.camera.position.fromArray(resized.position);
+        this.camera.lookAt(this.controls.target);
+        this.controls.update();
+        this.adjusted = adjusted;
     }
 
     measure(
@@ -288,6 +333,7 @@ export class SimulationCamera {
             this.camera.far = 100;
             this.camera.updateProjectionMatrix();
             this.controls.update();
+            this.rememberFit();
             return trajectoryBounds;
         }
 
@@ -392,6 +438,7 @@ export class SimulationCamera {
         this.camera.updateProjectionMatrix();
         this.controls.update();
         this.adjusted = false;
+        this.rememberFit();
         return trajectoryBounds;
     }
 
@@ -433,6 +480,13 @@ export class SimulationCamera {
         this.controls.update();
         this.controls.enableDamping = damping;
         this.autoRotate = autoRotate;
+    }
+
+    private rememberFit(): void {
+        this.fittedTarget.copy(this.controls.target);
+        this.fittedDistance = this.camera.position.distanceTo(
+            this.controls.target,
+        );
     }
 
     private readonly onControlsStart = (): void => {

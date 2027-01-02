@@ -23,14 +23,102 @@
 @media (max-width: 700px) {
     #panel {
         --panel-padding: 12px;
-        --panel-top-padding: 12px;
+        --panel-top-padding: 8px;
 
-        width: var(--panel-width);
+        top: auto;
+        right: 0;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: calc(60px + env(safe-area-inset-bottom));
+        display: flex;
+        flex-direction: column;
+        padding: 0;
+        border-top: 1px solid #293143;
+        border-right: 0;
+        overflow: hidden;
+        box-shadow: 0 -8px 28px rgb(0 0 0 / 35%);
+    }
+
+    #panel.panel--open {
+        height: 55vh;
+        height: 55dvh;
+    }
+
+    #panel h1,
+    #panel .sub {
+        display: none;
+    }
+
+    #panel > .btns {
+        position: static;
+        flex: none;
+        width: 100%;
+        min-height: calc(60px + env(safe-area-inset-bottom));
+        margin: 0;
+        padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    }
+
+    #panel > .btns button {
+        min-height: 44px;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    #panel #controls-toggle {
+        display: block;
+    }
+
+    .controls-toggle__arrow {
+        margin-left: 4px;
+        font-size: 12px;
+    }
+
+    #panel-content {
+        min-height: 0;
         padding: 12px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        flex: 1 1 auto;
+        overscroll-behavior: contain;
+    }
+
+    #panel:not(.panel--open) #panel-content {
+        display: none;
+    }
+
+    #panel-content .btns,
+    #panel-content button {
+        min-width: 0;
+    }
+
+    .panel-resizer {
+        display: none;
     }
 
     #hint {
         display: none;
     }
 
+    #fps {
+        top: var(--scene-height, 100dvh);
+        bottom: auto;
+        transform: translateY(calc(-100% - 10px));
+    }
+
+    .link-notice {
+        position: fixed;
+        z-index: 6;
+        top: 12px;
+        right: 12px;
+        left: 12px;
+        margin: 0;
+        box-sizing: border-box;
+    }
+
+    .settings-dialog,
+    .palette-editor-dialog,
+    .equation-dialog {
+        z-index: 20;
+    }
 }

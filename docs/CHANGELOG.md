@@ -9,6 +9,7 @@
   English and Russian, linked from the control panel.
 - Keep Start, Pause, Resume, and Reset visible at the top of the control panel
   while scrolling.
+- Use a collapsible bottom control sheet on narrow screens.
 
 ## 0.1.0 — 2026-12-29
 

@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import {
+    NARROW_PANEL_BREAKPOINT,
+    panelFreeArea,
+} from '../components/layout/panelWidth';
 import type { SimulationCamera } from './camera';
 
 export class SimulationLayout {
@@ -8,6 +12,7 @@ export class SimulationLayout {
     private viewportLeft = -1;
     private viewportWidth = -1;
     private viewportHeight = -1;
+    private windowWidth = -1;
 
     constructor(
         private readonly host: HTMLElement,
@@ -45,9 +50,19 @@ export class SimulationLayout {
     }
 
     resize(): boolean {
-        const panelEdge = this.panel?.getBoundingClientRect().right ?? 0;
-        const width = Math.max(1, window.innerWidth - panelEdge);
-        const height = Math.max(1, window.innerHeight);
+        const panelRect = this.panel?.getBoundingClientRect();
+        const refitCamera = this.windowWidth >= 0 && (
+            this.windowWidth <= NARROW_PANEL_BREAKPOINT
+            || window.innerWidth <= NARROW_PANEL_BREAKPOINT
+        );
+        this.windowWidth = window.innerWidth;
+        const area = panelFreeArea(
+            window.innerWidth,
+            window.innerHeight,
+            panelRect?.right ?? 0,
+            panelRect?.top ?? window.innerHeight,
+        );
+        const { left: panelEdge, width, height } = area;
         if (
             panelEdge === this.viewportLeft &&
             width === this.viewportWidth &&
@@ -65,7 +80,11 @@ export class SimulationLayout {
             '--panel-edge',
             `${panelEdge}px`,
         );
-        this.camera.resize(width, height);
+        document.documentElement.style.setProperty(
+            '--scene-height',
+            `${height}px`,
+        );
+        this.camera.resize(width, height, refitCamera);
         this.pending = false;
         return true;
     }
@@ -74,6 +93,7 @@ export class SimulationLayout {
         window.removeEventListener('resize', this.requestResize);
         this.resizeObserver.disconnect();
         document.documentElement.style.removeProperty('--panel-edge');
+        document.documentElement.style.removeProperty('--scene-height');
     }
 
     private readonly requestResize = (): void => {

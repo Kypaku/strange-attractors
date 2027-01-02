@@ -302,6 +302,10 @@ select {
     white-space: nowrap;
 }
 
+.controls-toggle {
+    display: none;
+}
+
 .settings-button {
     width: 100%;
     margin-top: 8px;

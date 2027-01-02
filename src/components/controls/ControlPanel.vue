@@ -4,7 +4,6 @@ import { ATTRACTORS } from '../../attractors/definitions';
 import type { AttractorKey } from '../../attractors/definitions';
 import { t } from '../../i18n/index';
 import type { LanguagePreference } from '../../i18n/index';
-import PanelHeader from './actions/PanelHeader.vue';
 import type {
     CustomPalette,
     PaletteSelection,
@@ -38,6 +37,7 @@ import type { PolynomialStart } from '../../attractors/equation/polynomial';
 import type { SimulationDiagnostic } from '../../simulation/engine';
 import type { StillRenderSource } from '../../render/stillTypes';
 import SpeedControl from './SpeedControl.vue';
+import PanelSheet from '../layout/PanelSheet.vue';
 
 const props = defineProps<{
     attractor: AttractorKey;
@@ -110,14 +110,12 @@ const dimensions = computed(() =>
 </script>
 
 <template>
-    <div id="panel">
-        <PanelHeader
-            :paused="paused"
-            :has-started="hasStarted"
-            @toggle-pause="emit('togglePause')"
-            @reset="emit('reset')"
-        />
-
+    <PanelSheet
+        :paused="paused"
+        :has-started="hasStarted"
+        @toggle-pause="emit('togglePause')"
+        @reset="emit('reset')"
+    >
         <ViewerSelectionControls
             :attractor="attractor"
             :view="view"
@@ -226,5 +224,5 @@ const dimensions = computed(() =>
             :dimensions="dimensions"
             :diagnostic="diagnostic"
         />
-    </div>
+    </PanelSheet>
 </template>
