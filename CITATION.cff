@@ -12,7 +12,7 @@ authors:
   - given-names: Andrey
     family-names: Kypaku
 version: 0.2.0
-date-released: "2026-12-29"
+date-released: "2027-01-02"
 doi: 10.5281/zenodo.25760925
 license: MIT
 repository-code: "https://github.com/Kypaku/strange-attractors"

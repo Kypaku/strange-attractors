@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — 2026-12-29
+## 0.2.0 — 2027-01-02
 
 - Explore twelve more built-in systems, for seventeen in all.
 - Resize the left control panel by dragging its edge; the chosen width is
