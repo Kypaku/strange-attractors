@@ -7,6 +7,8 @@
   remembered.
 - Browse a bilingual Library of scientific papers and related applications in
   English and Russian, linked from the control panel.
+- Keep Start, Pause, Resume, and Reset visible at the top of the control panel
+  while scrolling.
 
 ## 0.1.0 — 2026-12-29
 

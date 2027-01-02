@@ -1,4 +1,7 @@
 #panel {
+    --panel-padding: 16px;
+    --panel-top-padding: 16px;
+
     position: fixed;
     top: 0;
     left: 0;
@@ -6,12 +9,17 @@
     width: var(--panel-width, 333px);
     container-type: inline-size;
     box-sizing: border-box;
-    padding: 16px 16px 24px;
+    padding: 16px var(--panel-padding) 24px;
     background: linear-gradient(180deg, #10141d, #0a0d13);
     border-right: 1px solid transparent;
     overflow-x: hidden;
     overflow-y: auto;
+    scroll-padding-top: 62px;
     z-index: 5;
+}
+
+#panel :is(button, input, select, a, [tabindex]) {
+    scroll-margin-top: 62px;
 }
 
 h1 {
@@ -276,10 +284,17 @@ select {
 }
 
 .btns {
+    position: sticky;
+    top: calc(-1 * var(--panel-top-padding));
+    z-index: 2;
     display: flex;
     flex-wrap: nowrap;
     gap: 8px;
-    margin-top: 14px;
+    box-sizing: border-box;
+    width: calc(100% + 2 * var(--panel-padding));
+    margin: 0 calc(-1 * var(--panel-padding));
+    padding: 8px var(--panel-padding);
+    background: #10141d;
 }
 
 .btns button {
@@ -325,6 +340,18 @@ button {
 button:hover {
     background: #1e2740;
     border-color: #3a466a;
+}
+
+.btns #pause.is-primary {
+    border-color: #5b8cff;
+    background: #5b8cff;
+    color: #07101f;
+}
+
+.btns #pause.is-primary:hover {
+    border-color: #75a0ff;
+    background: #75a0ff;
+    color: #07101f;
 }
 
 .axes-control label,

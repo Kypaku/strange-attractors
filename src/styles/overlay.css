@@ -22,6 +22,9 @@
 
 @media (max-width: 700px) {
     #panel {
+        --panel-padding: 12px;
+        --panel-top-padding: 12px;
+
         width: var(--panel-width);
         padding: 12px;
     }

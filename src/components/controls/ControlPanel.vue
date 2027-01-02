@@ -4,6 +4,7 @@ import { ATTRACTORS } from '../../attractors/definitions';
 import type { AttractorKey } from '../../attractors/definitions';
 import { t } from '../../i18n/index';
 import type { LanguagePreference } from '../../i18n/index';
+import PanelHeader from './actions/PanelHeader.vue';
 import type {
     CustomPalette,
     PaletteSelection,
@@ -110,10 +111,12 @@ const dimensions = computed(() =>
 
 <template>
     <div id="panel">
-        <h1>{{ t('Strange Attractors') }}</h1>
-        <div class="sub">
-            {{ t('Interactive visualization · fourth-order Runge–Kutta method') }}
-        </div>
+        <PanelHeader
+            :paused="paused"
+            :has-started="hasStarted"
+            @toggle-pause="emit('togglePause')"
+            @reset="emit('reset')"
+        />
 
         <ViewerSelectionControls
             :attractor="attractor"
@@ -204,13 +207,6 @@ const dimensions = computed(() =>
             @update:auto-rotate="emit('update:autoRotate', $event)"
             @update:coordinate-grid="emit('update:coordinateGrid', $event)"
         />
-
-        <div class="btns">
-            <button id="pause" @click="emit('togglePause')">
-                {{ t(!hasStarted ? 'Start' : paused ? 'Resume' : 'Pause') }}
-            </button>
-            <button id="reset" @click="emit('reset')">{{ t('Reset') }}</button>
-        </div>
 
         <ViewerDialogs
             v-bind="props"
